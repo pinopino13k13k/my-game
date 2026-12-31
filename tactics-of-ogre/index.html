@@ -19,10 +19,10 @@
   <div class="landscape-stage" id="landscapeStage">
   <!-- ===== 1画面完結（スクロールなし）メインゲーム領域 ===== -->
   <div class="app-root">
-    <!-- ===== 上部ステータス＆操作バー（常に1行スリム表示） ===== -->
+    <!-- ===== 上部ステータス＆操作バー（絶対に2段にならず右端も切れない1行設計） ===== -->
     <header class="top-hud">
       <div class="hud-left">
-        <a class="btn btn-ghost btn-sm" href="../index.html" title="ゲーム一覧に戻る">← 一覧</a>
+        <a class="btn btn-ghost btn-hud" href="../index.html" title="ゲーム一覧に戻る">←</a>
         <div class="brand">
           <span class="brand-title">TACTICS OF OGRE</span>
           <span class="stage-pill" id="stagePill">STAGE 1</span>
@@ -34,7 +34,7 @@
         <div class="formation-chip ally" id="allyFormationChip" title="クリックで陣形図鑑を開く">
           <span class="chip-label">自軍</span>
           <strong id="allyFormationName">散開陣</strong>
-          <span class="cost-pill" id="allyCostBadge">15/15pt</span>
+          <span class="cost-pill" id="allyCostBadge">15/15</span>
         </div>
 
         <div class="timer-box" id="timerBox">
@@ -54,15 +54,12 @@
         <button type="button" class="btn btn-secondary btn-hud" id="resetBtn" title="編成へリセット">↺</button>
         <button type="button" class="btn btn-accent btn-hud" id="speedBtn" title="戦闘スピード切替">1x</button>
         <button type="button" class="btn btn-secondary btn-hud" id="codexBtn">📖 図鑑</button>
-        <button type="button" class="btn btn-ghost btn-hud btn-hud-music" id="battleBgmBtn" title="戦闘BGMを試聴／ON・OFF">🎵 戦闘曲</button>
-        <button type="button" class="btn btn-ghost btn-hud btn-hud-music" id="victoryPreviewBtn" title="勝利ファンファーレを試聴">🎺 勝利曲</button>
-        <button type="button" class="btn btn-ghost btn-hud" id="muteBtn" title="効果音 ON/OFF">🔊</button>
       </div>
     </header>
 
-    <!-- ===== メイン領域：展開時は下タロット＋右パネル／折りたたみ時は左縦タロット＋戦場最大化 ===== -->
+    <!-- ===== メイン領域：左に最大化戦場（内部にタロットアイコンドック）／右に開閉パネル ===== -->
     <div class="main-layout" id="mainLayout">
-      <!-- 自動フィット戦場Canvas（折りたたみ時は縦横いっぱいに拡大最大化） -->
+      <!-- 最大化戦場Canvasフレーム（タロットアイコンを内部にフロート配置） -->
       <div class="canvas-frame">
         <canvas id="battleCanvas"></canvas>
 
@@ -94,29 +91,29 @@
             </div>
           </div>
         </div>
-      </div>
 
-      <!-- タロットカードバー（展開時は戦場の下に横配置／折りたたみ時は左端に縦配置） -->
-      <section class="tarot-bar" id="tarotBar" aria-label="タロットアルカナ">
-        <div class="mana-panel">
-          <div class="mana-header">
-            <span class="mana-title">🔮 MANA</span>
-            <span class="mana-num" id="manaValue">0.0 / 10.0</span>
+        <!-- 戦場内タロットアイコンドック（展開時：戦場下部中央 ／ 折りたたみ時：戦場左端に縦配置） -->
+        <section class="tarot-dock" id="tarotBar" aria-label="タロットアルカナ">
+          <div class="mana-compact" title="タロットマナ（詳しい解説は図鑑のタロットタブへ）">
+            <div class="mana-compact-head">
+              <span>🔮</span>
+              <strong id="manaValue">0.0</strong>
+            </div>
+            <div class="mana-track">
+              <div class="mana-fill" id="manaFill" style="width: 0%"></div>
+            </div>
+            <div class="mana-rate" id="manaRateText">+0.5/s</div>
           </div>
-          <div class="mana-track">
-            <div class="mana-fill" id="manaFill" style="width: 0%"></div>
-          </div>
-          <div class="mana-rate" id="manaRateText">+0.50 / 秒</div>
-        </div>
-        <div class="tarot-cards" id="tarotCards"></div>
-      </section>
+          <div class="tarot-icon-list" id="tarotCards"></div>
+        </section>
+      </div>
 
       <!-- 右側タブ式サイドパネル（タップで折りたたみ／展開可能） -->
       <aside class="side-panel" id="sidePanel">
         <!-- 折りたたみ時に右端へ表示される展開ハンドル -->
         <button type="button" class="side-expand-handle" id="expandPanelBtn" title="編成・ステージパネルを開く">
           <span class="handle-arrow">◀</span>
-          <span class="handle-label">編成・メニュー</span>
+          <span class="handle-label">編成</span>
         </button>
 
         <!-- 展開中のタブバー＋たたむボタン -->
@@ -131,88 +128,102 @@
           </div>
 
           <div class="side-tab-viewport">
-          <!-- タブ1：詳細インスペクタ ＆ 作戦指示 -->
-          <div class="side-tab-pane active" data-side-pane="inspector">
-            <div class="panel-card compact-tactic-card">
-              <div class="panel-title-row">
-                <h3>🎯 作戦指示</h3>
-                <span class="panel-hint">即時切替OK</span>
+            <!-- タブ1：詳細インスペクタ ＆ 作戦指示 -->
+            <div class="side-tab-pane active" data-side-pane="inspector">
+              <div class="panel-card compact-tactic-card">
+                <div class="panel-title-row">
+                  <h3>🎯 作戦指示</h3>
+                  <span class="panel-hint">即時切替</span>
+                </div>
+                <div class="tactic-grid" id="tacticButtons"></div>
               </div>
-              <div class="tactic-grid" id="tacticButtons"></div>
+
+              <div class="panel-card inspector-card">
+                <div class="panel-title-row">
+                  <h3 id="inspectorHeading">🔍 ユニット・マス詳細</h3>
+                  <span class="panel-hint" id="inspectorSubHint">マスをタップ</span>
+                </div>
+                <div id="inspectorBody" class="inspector-body"></div>
+              </div>
             </div>
 
-            <div class="panel-card inspector-card">
-              <div class="panel-title-row">
-                <h3 id="inspectorHeading">🔍 ユニット・マス詳細</h3>
-                <span class="panel-hint" id="inspectorSubHint">マスをクリック</span>
+            <!-- タブ2：ステージ攻略 ＆ 部隊プリセット ＆ 戦場切替 ＆ サウンド設定 -->
+            <div class="side-tab-pane" data-side-pane="stage">
+              <div class="panel-card campaign-card">
+                <div class="panel-title-row">
+                  <h3>🗺️ ステージ攻略（全3戦）</h3>
+                  <button type="button" class="btn btn-xs btn-ghost" id="resetProgressBtn" title="クリア進捗を初期状態に戻す">初期化</button>
+                </div>
+                <div class="stage-grid" id="campaignStageGrid"></div>
+                <div class="stage-brief" id="campaignStageInfo"></div>
               </div>
-              <div id="inspectorBody" class="inspector-body"></div>
-            </div>
-          </div>
 
-          <!-- タブ2：ステージ攻略 ＆ 部隊プリセット ＆ 戦場切替 -->
-          <div class="side-tab-pane" data-side-pane="stage">
-            <div class="panel-card campaign-card">
-              <div class="panel-title-row">
-                <h3>🗺️ ステージ攻略（全3戦）</h3>
-                <button type="button" class="btn btn-xs btn-ghost" id="resetProgressBtn" title="クリア進捗を初期状態に戻す">初期化</button>
-              </div>
-              <div class="stage-grid" id="campaignStageGrid"></div>
-              <div class="stage-brief" id="campaignStageInfo"></div>
-            </div>
-
-            <div class="panel-card" id="presetCard">
-              <div class="panel-title-row">
-                <h3>🏰 部隊・戦場設定</h3>
-                <div class="save-actions">
-                  <button type="button" class="btn btn-xs btn-secondary" id="saveDeckBtn" title="今の自軍編成をブラウザに保存">💾 保存</button>
-                  <button type="button" class="btn btn-xs btn-secondary" id="loadDeckBtn" title="保存した自軍編成を読み込む">📂 読込</button>
+              <div class="panel-card" id="presetCard">
+                <div class="panel-title-row">
+                  <h3>🏰 部隊・戦場設定</h3>
+                  <div class="save-actions">
+                    <button type="button" class="btn btn-xs btn-secondary" id="saveDeckBtn" title="今の自軍編成をブラウザに保存">💾 保存</button>
+                    <button type="button" class="btn btn-xs btn-secondary" id="loadDeckBtn" title="保存した自軍編成を読み込む">📂 読込</button>
+                  </div>
+                </div>
+                <div class="preset-rows">
+                  <label class="select-group">
+                    <span>自軍</span>
+                    <select id="allyPresetSelect"></select>
+                  </label>
+                  <label class="select-group">
+                    <span>敵軍</span>
+                    <select id="enemyPresetSelect"></select>
+                  </label>
+                  <label class="select-group">
+                    <span>戦場</span>
+                    <select id="stageSelect" title="背景と足場ブロックを切り替え"></select>
+                  </label>
                 </div>
               </div>
-              <div class="preset-rows">
-                <label class="select-group">
-                  <span>自軍</span>
-                  <select id="allyPresetSelect"></select>
-                </label>
-                <label class="select-group">
-                  <span>敵軍</span>
-                  <select id="enemyPresetSelect"></select>
-                </label>
-                <label class="select-group">
-                  <span>戦場</span>
-                  <select id="stageSelect" title="背景と足場ブロックを切り替え"></select>
-                </label>
-              </div>
-            </div>
-          </div>
 
-          <!-- タブ3：戦況ログ -->
-          <div class="side-tab-pane" data-side-pane="log">
-            <div class="panel-card log-card">
-              <div class="panel-title-row">
-                <h3>📜 戦況ログ</h3>
-                <span class="panel-hint">最新16件</span>
+              <!-- 音に関するボタンを「ステージ」タブ内へ集約 -->
+              <div class="panel-card sound-card">
+                <div class="panel-title-row">
+                  <h3>🔊 サウンド設定</h3>
+                  <span class="panel-hint">FF4調オーケストラ</span>
+                </div>
+                <div class="sound-controls-grid">
+                  <button type="button" class="btn btn-sm btn-secondary" id="muteBtn" title="全体の音 ON/OFF">🔊 音 ON</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="battleBgmBtn" title="戦闘BGMを試聴／ON・OFF">🎵 戦闘曲</button>
+                  <button type="button" class="btn btn-sm btn-secondary" id="victoryPreviewBtn" title="勝利ファンファーレを試聴">🎺 勝利曲</button>
+                </div>
               </div>
-              <ul class="battle-log" id="battleLog"></ul>
+            </div>
+
+            <!-- タブ3：戦況ログ -->
+            <div class="side-tab-pane" data-side-pane="log">
+              <div class="panel-card log-card">
+                <div class="panel-title-row">
+                  <h3>📜 戦況ログ</h3>
+                  <span class="panel-hint">最新16件</span>
+                </div>
+                <ul class="battle-log" id="battleLog"></ul>
+              </div>
             </div>
           </div>
-        </div>
         </div><!-- /.side-panel-inner -->
       </aside>
     </div>
   </div>
 
-  <!-- ===== 陣形・属性コンボ・スキル図鑑モーダル ===== -->
+  <!-- ===== 陣形・属性コンボ・ロール・タロット図鑑モーダル ===== -->
   <div class="modal-backdrop hidden" id="codexModal" role="dialog" aria-modal="true">
     <div class="modal-box modal-lg">
       <header class="modal-header">
-        <h2>📖 戦術図鑑（陣形・属性連携・列スキル）</h2>
+        <h2>📖 戦術図鑑</h2>
         <button type="button" class="btn btn-ghost btn-sm" id="closeCodexBtn">✕ 閉じる</button>
       </header>
       <div class="modal-tabs" id="codexTabs">
-        <button type="button" class="tab-btn active" data-tab="formations">陣形図鑑（6種）</button>
-        <button type="button" class="tab-btn" data-tab="combos">属性相性 ＆ 7コンボ</button>
-        <button type="button" class="tab-btn" data-tab="skills">6ロール × 18列スキル</button>
+        <button type="button" class="tab-btn active" data-tab="formations">陣形（6種）</button>
+        <button type="button" class="tab-btn" data-tab="combos">相性＆コンボ</button>
+        <button type="button" class="tab-btn" data-tab="skills">6ロール</button>
+        <button type="button" class="tab-btn" data-tab="tarots">🃏 タロット</button>
       </div>
       <div class="modal-content" id="codexContent"></div>
     </div>
@@ -227,9 +238,9 @@
       </header>
       <div class="modal-content" id="resultBody"></div>
       <footer class="modal-footer">
-        <button type="button" class="btn btn-secondary" id="resultPrepBtn">🛠️ 編成に戻って調整</button>
-        <button type="button" class="btn btn-secondary" id="resultRematchBtn">⚔️ 同じ編成で再戦</button>
-        <button type="button" class="btn btn-primary hidden" id="resultNextStageBtn">▶ 次のステージへ進む</button>
+        <button type="button" class="btn btn-secondary" id="resultPrepBtn">🛠️ 編成を調整</button>
+        <button type="button" class="btn btn-secondary" id="resultRematchBtn">⚔️ 再戦</button>
+        <button type="button" class="btn btn-primary hidden" id="resultNextStageBtn">▶ 次のステージへ</button>
       </footer>
     </div>
   </div>

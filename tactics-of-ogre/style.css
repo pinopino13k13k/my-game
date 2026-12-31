@@ -153,15 +153,30 @@ html, body {
 .hud-left, .hud-center, .hud-right {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: nowrap;
   min-width: 0;
+}
+
+.top-hud * {
+  white-space: nowrap;
+}
+
+.hud-left, .hud-right {
+  flex-shrink: 0;
+}
+
+.formation-chip strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .btn-hud {
   padding: 5px 10px;
   font-size: 0.78rem;
   white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .brand {
@@ -427,31 +442,28 @@ html, body {
   animation: pulseGlow 1s infinite alternate;
 }
 
-/* ===== メインレイアウト（展開時：下タロット＋右パネル ／ 折りたたみ時：左縦タロット＋中央戦場最大化） ===== */
+/* ===== メインレイアウト（戦場は常に縦100%・折りたたみ時は横も最大化！） ===== */
 .main-layout {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 332px;
-  grid-template-rows: minmax(0, 1fr) auto;
-  grid-template-areas:
-    "canvas side"
-    "tarot  side";
-  gap: 6px 8px;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-areas: "canvas side";
+  gap: 6px;
   align-items: stretch;
   overflow: hidden;
 }
 
-/* 右パネル折りたたみ時：タロットを左端に縦配置し、中央の戦場エリアを縦横最大化！ */
+/* 右パネル折りたたみ時：中央の戦場エリアを縦横いっぱいに最大化！ */
 .main-layout.panel-collapsed {
-  grid-template-columns: 164px minmax(0, 1fr) 32px;
+  grid-template-columns: minmax(0, 1fr) 34px;
   grid-template-rows: minmax(0, 1fr);
-  grid-template-areas:
-    "tarot canvas side";
-  gap: 6px;
+  grid-template-areas: "canvas side";
+  gap: 5px;
 }
 
-/* 残り領域へ自動フィットする戦場フレーム（折りたたみ時は高さ100%・幅最大化！） */
+/* 残り領域へ自動フィットする戦場フレーム（常に高さ100%） */
 .canvas-frame {
   grid-area: canvas;
   position: relative;
@@ -609,90 +621,65 @@ html, body {
   color: #f1f5f9;
 }
 
-/* ===== タロットカードバー（展開時：戦場下に横配置 ／ 折りたたみ時：左端に縦配置） ===== */
-.tarot-bar {
-  grid-area: tarot;
-  display: grid;
-  grid-template-columns: 168px minmax(0, 1fr);
-  gap: 6px;
-  padding: 7px 10px;
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  min-width: 0;
-  min-height: 0;
-}
-
-/* 右パネル折りたたみ時：画面左端に縦長ドックとしてタロットを配置 */
-.main-layout.panel-collapsed .tarot-bar {
+/* ===== 戦場内タロット・アイコンドック（展開時：戦場下部 ／ 折りたたみ時：戦場左端に縦配置） ===== */
+.tarot-dock {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
   display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 7px;
-  height: 100%;
-  overflow: hidden;
-}
-
-.main-layout.panel-collapsed .mana-panel {
-  flex: 0 0 auto;
-  border-right: none;
-  border-bottom: 1px solid var(--border);
-  padding-right: 0;
-  padding-bottom: 6px;
-  gap: 4px;
-}
-
-.main-layout.panel-collapsed .tarot-cards {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: grid;
-  grid-template-columns: 1fr;
-  grid-template-rows: repeat(4, minmax(0, 1fr));
-  gap: 5px;
-}
-
-.main-layout.panel-collapsed .tarot-card-btn {
-  padding: 5px 7px;
-  justify-content: center;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.main-layout.panel-collapsed .tarot-desc {
-  display: none;
-}
-
-.mana-panel {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 5px;
-  padding-right: 10px;
-  border-right: 1px solid var(--border);
-}
-
-.mana-header {
-  display: flex;
-  justify-content: space-between;
+  flex-direction: row;
   align-items: center;
-  font-size: 0.78rem;
-  font-weight: 800;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 14px;
+  background: rgba(8, 14, 36, 0.78);
+  backdrop-filter: blur(5px);
+  border: 1.5px solid rgba(167, 139, 250, 0.45);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
 }
 
-.mana-title {
-  color: #c4b5fd;
+/* 右パネル折りたたみ時：戦場の左端へ縦並びアイコンドックとして配置 */
+.main-layout.panel-collapsed .tarot-dock {
+  left: 8px;
+  top: 50%;
+  bottom: auto;
+  transform: translateY(-50%);
+  flex-direction: column;
+  padding: 7px 6px;
+  gap: 6px;
 }
 
-.mana-num {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+.mana-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 68px;
+}
+
+.main-layout.panel-collapsed .mana-compact {
+  min-width: 52px;
+  width: 52px;
+  align-items: stretch;
+}
+
+.mana-compact-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 0.85rem;
+  font-weight: 900;
   color: var(--gold);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .mana-track {
-  height: 11px;
+  height: 8px;
   border-radius: 999px;
   background: #020617;
-  border: 1px solid rgba(167, 139, 250, 0.45);
+  border: 1px solid rgba(167, 139, 250, 0.5);
   overflow: hidden;
 }
 
@@ -703,80 +690,88 @@ html, body {
 }
 
 .mana-rate {
-  font-size: 0.72rem;
-  color: var(--muted);
+  font-size: 0.66rem;
+  color: #cbd5e1;
+  text-align: center;
 }
 
-.tarot-cards {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.tarot-card-btn {
+.tarot-icon-list {
   display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+}
+
+.main-layout.panel-collapsed .tarot-icon-list {
   flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: rgba(15, 23, 56, 0.9);
-  border: 1.5px solid rgba(148, 163, 184, 0.35);
-  color: var(--text);
-  text-align: left;
+  gap: 6px;
+}
+
+.tarot-icon-btn {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  border: 2px solid rgba(148, 163, 184, 0.42);
+  background: rgba(15, 23, 56, 0.90);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   transition: transform 0.1s ease, box-shadow 0.15s ease, border-color 0.15s ease;
 }
 
-.tarot-card-btn.ready {
+.tarot-icon-btn.ready {
   border-color: var(--gold);
-  background: linear-gradient(180deg, rgba(46, 36, 98, 0.95) 0%, rgba(20, 26, 62, 0.96) 100%);
-  box-shadow: 0 0 14px rgba(250, 204, 21, 0.32);
+  background: linear-gradient(180deg, rgba(66, 46, 126, 0.96) 0%, rgba(22, 30, 74, 0.98) 100%);
+  box-shadow: 0 0 16px rgba(250, 204, 21, 0.55);
+  animation: pulseGlow 0.9s infinite alternate;
 }
 
-.tarot-card-btn.ready:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(250, 204, 21, 0.45);
+.tarot-icon-btn.ready:hover {
+  transform: scale(1.08);
 }
 
-.tarot-card-btn:disabled {
+.tarot-icon-btn:disabled {
   opacity: 0.46;
   cursor: not-allowed;
 }
 
-.tarot-top {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 4px;
+.tarot-icon-glyph {
+  font-size: 1.55rem;
+  line-height: 1;
 }
 
-.tarot-name {
-  font-size: 0.76rem;
-  font-weight: 900;
-  color: #ffffff;
-}
-
-.tarot-cost {
+.tarot-icon-cost {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #0f172a;
+  border: 1.5px solid var(--gold);
+  color: var(--gold);
   font-size: 0.72rem;
   font-weight: 900;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(250, 204, 21, 0.22);
-  color: var(--gold);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
 }
 
-.tarot-jp {
-  font-size: 0.74rem;
-  font-weight: 700;
-  color: #fde68a;
+/* サウンド設定カード（「ステージ」タブ内） */
+.sound-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
 }
 
-.tarot-desc {
-  font-size: 0.68rem;
-  line-height: 1.35;
-  color: #cbd5e1;
+.sound-controls-grid .btn {
+  padding: 6px 4px;
+  white-space: nowrap;
 }
 
 /* ===== 右側タブ式サイドパネル（タップで折りたたみ・展開可能） ===== */
@@ -1720,48 +1715,52 @@ html, body {
   }
 
   .top-hud {
-    padding: 5px 8px;
-    gap: 6px;
+    padding: 4px 7px;
+    gap: 5px;
     border-radius: 9px;
   }
 
-  /* スマホ横画面では補助表示を絞って、主要ボタンと数値を2倍以上に大きく見やすく表示 */
+  /* スマホ横画面では補助表示を絞って、1行のまま絶対に2段にならず右端も切れない配置 */
   .brand-title,
   .phase-pill,
   .chip-label,
   .enemy-mana-mini,
-  .formation-chip.enemy,
-  .btn-hud-music {
+  .formation-chip.enemy {
     display: none;
   }
 
   .stage-pill {
-    font-size: 14px;
-    padding: 4px 10px;
+    font-size: 13px;
+    padding: 4px 9px;
   }
 
   .formation-chip {
-    padding: 4px 9px;
-    font-size: 14px;
-    gap: 6px;
+    padding: 4px 8px;
+    font-size: 13px;
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .formation-chip strong {
+    max-width: 120px;
   }
 
   .cost-pill {
-    font-size: 13px;
-    padding: 2px 7px;
+    font-size: 12.5px;
+    padding: 2px 6px;
   }
 
   .timer-box {
-    padding: 4px 9px;
+    padding: 4px 7px;
   }
 
   .timer-val {
-    font-size: 15px;
+    font-size: 14px;
   }
 
   .btn-hud, .btn-sm {
-    padding: 6px 10px;
-    font-size: 14px;
+    padding: 5px 8px;
+    font-size: 13.5px;
   }
 
   .btn-xs {
@@ -1770,17 +1769,17 @@ html, body {
   }
 
   .btn-accent {
-    min-width: 46px;
+    min-width: 42px;
   }
 
   .main-layout {
-    grid-template-columns: minmax(0, 1fr) 292px;
-    gap: 5px 6px;
+    grid-template-columns: minmax(0, 1fr) 288px;
+    gap: 5px;
   }
 
   .main-layout.panel-collapsed {
-    grid-template-columns: 154px minmax(0, 1fr) 36px;
-    gap: 5px;
+    grid-template-columns: minmax(0, 1fr) 36px;
+    gap: 4px;
   }
 
   .side-collapse-btn {
@@ -1800,64 +1799,57 @@ html, body {
     border-radius: 10px;
   }
 
-  .tarot-bar {
-    grid-template-columns: 126px minmax(0, 1fr);
+  .tarot-dock {
+    bottom: 6px;
+    padding: 4px 7px;
     gap: 6px;
-    padding: 6px 8px;
-    border-radius: 9px;
   }
 
-  .mana-panel {
-    gap: 4px;
-    padding-right: 7px;
-  }
-
-  .mana-header {
-    font-size: 13px;
-  }
-
-  .mana-track {
-    height: 11px;
-  }
-
-  .mana-rate {
-    font-size: 12px;
-  }
-
-  .tarot-cards {
+  .main-layout.panel-collapsed .tarot-dock {
+    left: 6px;
+    padding: 5px;
     gap: 5px;
   }
 
-  .tarot-card-btn {
-    padding: 6px 7px;
-    gap: 2px;
-    border-radius: 8px;
+  .mana-compact {
+    min-width: 58px;
   }
 
-  .tarot-name {
-    font-size: 13px;
-  }
-
-  .tarot-cost {
-    font-size: 13px;
-    padding: 1px 6px;
-  }
-
-  .tarot-jp {
+  .mana-compact-head {
     font-size: 13.5px;
   }
 
-  .tarot-desc {
-    display: none;
+  .mana-track {
+    height: 8px;
   }
 
-  .main-layout.panel-collapsed .tarot-bar {
-    padding: 6px;
-    gap: 5px;
+  .mana-rate {
+    font-size: 11px;
   }
 
-  .main-layout.panel-collapsed .tarot-card-btn {
-    padding: 5px 7px;
+  .tarot-icon-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 11px;
+  }
+
+  .tarot-icon-glyph {
+    font-size: 24px;
+  }
+
+  .tarot-icon-cost {
+    min-width: 20px;
+    height: 20px;
+    font-size: 12px;
+  }
+
+  .sound-controls-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sound-controls-grid .btn {
+    font-size: 12.5px;
+    padding: 6px 3px;
   }
 
   /* 右側パネル全体の文字を2倍以上（13px〜16px）に拡大 */
@@ -2018,13 +2010,40 @@ html, body {
     font-size: 32px;
   }
 
+  .modal-box {
+    height: 100%;
+    max-height: 100%;
+    border-radius: 11px;
+  }
+
+  .modal-header {
+    padding: 8px 12px;
+  }
+
   .modal-header h2 {
-    font-size: 17px;
+    font-size: 16px;
+  }
+
+  .modal-tabs {
+    padding: 6px 12px 0;
+    gap: 4px;
   }
 
   .tab-btn {
-    font-size: 14px;
-    padding: 8px 12px;
+    font-size: 13px;
+    padding: 6px 10px;
+  }
+
+  .modal-content {
+    padding: 10px 12px;
+  }
+
+  .codex-grid {
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  }
+
+  .elem-chart-svg {
+    max-height: 210px;
   }
 
   .summary-kpis {
@@ -2056,10 +2075,13 @@ html, body {
 /* 極小横幅のスマホ（iPhone SE等）での調整 */
 @media (max-width: 740px) and (orientation: landscape), (max-height: 740px) and (orientation: portrait) and (max-width: 900px) {
   .main-layout {
-    grid-template-columns: minmax(0, 1fr) 264px;
+    grid-template-columns: minmax(0, 1fr) 260px;
   }
   .main-layout.panel-collapsed {
-    grid-template-columns: 140px minmax(0, 1fr) 34px;
+    grid-template-columns: minmax(0, 1fr) 34px;
+  }
+  .formation-chip strong {
+    max-width: 92px;
   }
 }
 
@@ -2076,12 +2098,21 @@ html, body {
     transform-origin: center center;
   }
 
-  /* 90度時計回り回転時は上ノッチが左辺、下ホームバーが右辺に来るため余白を自動調整 */
+  /* 90度時計回り回転時は上ノッチ(safe-area-inset-top)が左辺、下ホームバー(bottom)が右辺に来るため余白を自動調整 */
   .app-root {
     padding:
       calc(4px + env(safe-area-inset-right))
       calc(6px + env(safe-area-inset-bottom))
       calc(4px + env(safe-area-inset-left))
-      calc(6px + env(safe-area-inset-top));
+      calc(8px + env(safe-area-inset-top));
+  }
+
+  /* 図鑑・リザルトモーダルもノッチ＆ステータスバーを避けて左端切れを100%防止！ */
+  .modal-backdrop {
+    padding:
+      calc(6px + env(safe-area-inset-right))
+      calc(8px + env(safe-area-inset-bottom))
+      calc(6px + env(safe-area-inset-left))
+      calc(10px + env(safe-area-inset-top));
   }
 }

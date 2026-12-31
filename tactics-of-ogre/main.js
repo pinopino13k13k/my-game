@@ -354,16 +354,12 @@
       }
     });
 
-    // タロットカード4種
+    // タロットカード4種（戦場内はシンプル＆押しやすいアイコン＋コスト数字バッジ！解説は図鑑へ）
     el.tarotCards.innerHTML = D.TAROTS.map(
       (t) => `
-      <button type="button" class="tarot-card-btn" data-tarot="${t.id}" disabled>
-        <div class="tarot-top">
-          <span class="tarot-name">${t.icon} ${t.name}</span>
-          <span class="tarot-cost">MP ${t.cost}</span>
-        </div>
-        <span class="tarot-jp">${t.jpName}</span>
-        <span class="tarot-desc">${t.desc}</span>
+      <button type="button" class="tarot-icon-btn" data-tarot="${t.id}" title="${t.name}（${t.jpName}）MP${t.cost}：${t.desc}" disabled>
+        <span class="tarot-icon-glyph">${t.icon}</span>
+        <span class="tarot-icon-cost">${t.cost}</span>
       </button>
     `
     ).join('');
@@ -447,13 +443,12 @@
   }
 
   function syncHeaderAndTarots() {
-    // 現在のステージ表示ピル（敵レベルは隠し要素のため非表示）
+    // 現在のステージ表示ピル（敵数・レベルは不要なのでシンプルにステージ名のみ）
     if (engine.currentStage) {
-      const st = engine.currentStage;
-      el.stagePill.textContent = `${st.name} (敵${st.units.length}体)`;
+      el.stagePill.textContent = engine.currentStage.name;
       el.stagePill.classList.remove('free');
     } else {
-      el.stagePill.textContent = 'フリー対戦';
+      el.stagePill.textContent = 'フリー';
       el.stagePill.classList.add('free');
     }
 
@@ -487,28 +482,25 @@
     el.allyPresetSelect.value = engine.allyPresetId;
     el.enemyPresetSelect.value = engine.enemyPresetId;
 
-    // 陣形とコスト
+    // 陣形とコスト（上部バーが絶対に2段にならないコンパクト表記）
     el.allyFormationName.textContent = `${engine.allyFormation.icon} ${engine.allyFormation.name}`;
     el.enemyFormationName.textContent = `${engine.enemyFormation.icon} ${engine.enemyFormation.name}`;
-    el.allyCostBadge.textContent = `${engine.getTeamCost('ally')} / ${D.RULES.MAX_COST} pt`;
-    el.enemyManaMini.textContent = `敵MP ${engine.mana.enemy.toFixed(1)}`;
+    el.allyCostBadge.textContent = `${engine.getTeamCost('ally')}/${D.RULES.MAX_COST}`;
+    el.enemyManaMini.textContent = `MP ${engine.mana.enemy.toFixed(1)}`;
 
     // タイマー＆オーバードライブ
     el.battleTimer.textContent = formatTime(engine.simTime);
     el.overtimeTag.classList.toggle('hidden', !engine.overtimeActive);
     el.speedBtn.textContent = `${engine.battleSpeed}x`;
 
-    // タロットマナとカード点灯
+    // タロットマナとアイコン点灯
     const allyMana = engine.mana.ally;
-    el.manaValue.textContent = `${allyMana.toFixed(1)} / ${D.RULES.MANA_MAX.toFixed(1)}`;
+    el.manaValue.textContent = `${allyMana.toFixed(1)}`;
     el.manaFill.style.width = `${(allyMana / D.RULES.MANA_MAX) * 100}%`;
     const baseRate =
       D.RULES.MANA_RATE_BASE + (engine.allyFormation.id === 'cross' ? D.RULES.MANA_RATE_CROSS_BONUS : 0);
     const totalRate = baseRate * (engine.overtimeActive ? 2 : 1);
-    el.manaRateText.textContent =
-      `回復 +${totalRate.toFixed(2)} / 秒` +
-      (engine.allyFormation.id === 'cross' ? '（クロス陣+0.15）' : '') +
-      (engine.overtimeActive ? ' ×2' : '');
+    el.manaRateText.textContent = `+${totalRate.toFixed(2)}/s`;
 
     el.tarotCards.querySelectorAll('[data-tarot]').forEach((btn) => {
       const canCast = engine.canCastTarot('ally', btn.dataset.tarot);
@@ -943,7 +935,7 @@
         // 戦闘中はBGMのON/OFF切替
         if (sound.muted) {
           sound.setMuted(false);
-          el.muteBtn.textContent = '🔊';
+          el.muteBtn.textContent = '🔊 音 ON';
         }
         const nextOn = !sound.isBgmEnabled();
         sound.setBgmEnabled(nextOn);
@@ -962,7 +954,7 @@
         } else {
           if (sound.muted) {
             sound.setMuted(false);
-            el.muteBtn.textContent = '🔊';
+            el.muteBtn.textContent = '🔊 音 ON';
           }
           sound.playBattleBgm(true);
           showToast('🎵 FF調シンフォニック戦闘BGMを試聴中（もう一度押すと停止）');
@@ -982,7 +974,7 @@
       } else {
         if (sound.muted) {
           sound.setMuted(false);
-          el.muteBtn.textContent = '🔊';
+          el.muteBtn.textContent = '🔊 音 ON';
         }
         sound.playVictory();
         syncVictoryPreviewBtn();
@@ -993,7 +985,7 @@
 
   el.muteBtn.addEventListener('click', () => {
     const muted = sound.toggleMute();
-    el.muteBtn.textContent = muted ? '🔇' : '🔊';
+    el.muteBtn.textContent = muted ? '🔇 音 OFF' : '🔊 音 ON';
     if (!muted && (engine.phase === 'battle' || engine.phase === 'pause') && sound.isBgmEnabled()) {
       sound.playBattleBgm();
       if (engine.phase === 'pause') sound.setMusicDucked(true);
@@ -1377,6 +1369,30 @@
         `;
       }).join('');
       el.codexContent.innerHTML = `<div class="codex-grid">${roleCards}</div>`;
+    } else if (activeCodexTab === 'tarots') {
+      const tarotCardsHtml = D.TAROTS.map((t) => {
+        const elemInfo = t.elem ? D.ELEMENTS[t.elem] : null;
+        return `
+          <div class="codex-card" style="border-color:${t.color}66;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <strong style="color:${t.color}; font-size:1rem;">${t.icon} ${t.name}（${t.jpName}）</strong>
+              <span class="cost-pill">MP ${t.cost}</span>
+            </div>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <span class="unit-count-badge">${elemInfo ? `${elemInfo.icon} ${elemInfo.name}属性` : '🌿 回復・浄化'}</span>
+            </div>
+            <div style="font-size:0.86rem; color:#e2e8f0; line-height:1.5;">${t.desc}</div>
+          </div>
+        `;
+      }).join('');
+
+      el.codexContent.innerHTML = `
+        <div class="formation-guide-banner">
+          <strong>🔮 TAROT ARCANA（タロットアルカナ）</strong><br>
+          <span>戦闘中はマナが自動回復（初期 0.0 ／ 最大 10.0 ／ 基本 +0.50/秒、クロス陣 +0.65/秒、45秒以降は2倍）。戦場内のアイコンが金色に光ったらタップして大技を発動できます！</span>
+        </div>
+        <div class="codex-grid">${tarotCardsHtml}</div>
+      `;
     }
   }
 
