@@ -20,7 +20,7 @@
   const TILE_DEPTH = 20;
   const ORIGIN_X = 442;
   const ORIGIN_Y = 304;
-  const ENEMY_MAX_GX = 5.45; // 自軍 gx=0..2、中央ギャップ 0.45、敵軍 gx=3.45..5.45
+  const BOARD_MAX_GX = 5.45; // 敵軍（左上）gx=0..2、中央ギャップ 0.45、自軍（右下）gx=3.45..5.45
 
   class BattleRenderer {
     constructor(canvas) {
@@ -157,17 +157,17 @@
 
     /**
      * チーム＋(col, row) を戦場全体のグリッド座標 (gx, gy) へ変換
-     * 自軍：gx = col (0:後衛, 1:中衛, 2:前衛)
-     * 敵軍：gx = ENEMY_MAX_GX - col (3.6:前衛, 4.6:中衛, 5.6:後衛)
+     * 敵軍（左上）：gx = col (0:後衛, 1:中衛, 2:前衛)
+     * 自軍（右下）：gx = BOARD_MAX_GX - col (3.45:前衛, 4.45:中衛, 5.45:後衛)
      */
     teamToGlobalGrid(team, col, row) {
-      const gx = team === 'ally' ? col : ENEMY_MAX_GX - col;
+      const gx = team === 'enemy' ? col : BOARD_MAX_GX - col;
       return { gx, gy: row };
     }
 
     /**
      * グリッド座標 (gx, gy) を画面論理座標 (x, y) へ変換（タイル中心）
-     * 左上（自軍後衛 gx=0）から右下（敵軍後衛 gx=5.6）へ向かうなだらかなクォータービュー
+     * 左上（敵軍後衛 gx=0）から右下（自軍後衛 gx=5.45）へ向かうなだらかなクォータービュー
      */
     isoToScreen(gx, gy) {
       return {
@@ -180,7 +180,7 @@
      * ユニットの現在位置（スライド補間済み）を画面座標へ変換
      */
     unitToScreen(unit) {
-      const gx = unit.team === 'ally' ? unit.visualCol : ENEMY_MAX_GX - unit.visualCol;
+      const gx = unit.team === 'enemy' ? unit.visualCol : BOARD_MAX_GX - unit.visualCol;
       return this.isoToScreen(gx, unit.visualRow);
     }
 
@@ -209,7 +209,7 @@
         }
       }
 
-      // 2. ユニットに当たらなければタイルひし形面を判定（自軍 gx=0..2 ／ 敵軍 gx=3.6..5.6）
+      // 2. ユニットに当たらなければタイルひし形面を判定（敵軍 gx=0..2 ／ 自軍 gx=3.45..5.45）
       const u = (lx - ORIGIN_X) / (TILE_W / 2); // gx - gy
       const v = (ly - ORIGIN_Y) / (TILE_H / 2); // gx + gy
       const gxFloat = (u + v) / 2;
@@ -218,17 +218,17 @@
 
       if (gy < 0 || gy > 2) return null;
 
-      // 自軍グリッド判定 (gx = 0, 1, 2)
-      const allyGx = Math.round(gxFloat);
-      if (allyGx >= 0 && allyGx <= 2 && Math.abs(gxFloat - allyGx) + Math.abs(gyFloat - gy) <= 0.54) {
-        return { team: 'ally', col: allyGx, row: gy };
+      // 敵軍グリッド判定 (左上：gx = 0, 1, 2)
+      const enemyGx = Math.round(gxFloat);
+      if (enemyGx >= 0 && enemyGx <= 2 && Math.abs(gxFloat - enemyGx) + Math.abs(gyFloat - gy) <= 0.54) {
+        return { team: 'enemy', col: enemyGx, row: gy };
       }
 
-      // 敵軍グリッド判定 (gx = 3.6, 4.6, 5.6 -> col = 2, 1, 0)
-      const enemyCol = Math.round(ENEMY_MAX_GX - gxFloat);
-      const enemyGx = ENEMY_MAX_GX - enemyCol;
-      if (enemyCol >= 0 && enemyCol <= 2 && Math.abs(gxFloat - enemyGx) + Math.abs(gyFloat - gy) <= 0.54) {
-        return { team: 'enemy', col: enemyCol, row: gy };
+      // 自軍グリッド判定 (右下：gx = 3.45, 4.45, 5.45 -> col = 2, 1, 0)
+      const allyCol = Math.round(BOARD_MAX_GX - gxFloat);
+      const allyGx = BOARD_MAX_GX - allyCol;
+      if (allyCol >= 0 && allyCol <= 2 && Math.abs(gxFloat - allyGx) + Math.abs(gyFloat - gy) <= 0.54) {
+        return { team: 'ally', col: allyCol, row: gy };
       }
 
       return null;
@@ -258,13 +258,14 @@
         const tgt = findUnit(ev.targetId);
         if (!tgt) return;
 
-        const from = atk ? this.unitToScreen(atk) : { x: tgt.team === 'enemy' ? 320 : 960, y: 260 };
+        const from = atk ? this.unitToScreen(atk) : { x: tgt.team === 'enemy' ? 960 : 320, y: 260 };
         const to = this.unitToScreen(tgt);
         const elemKey = ev.elem || 'light';
         const elemInfo = D.ELEMENTS[elemKey] || D.ELEMENTS.light;
         const ids = ev.targetIds && ev.targetIds.length ? ev.targetIds : [ev.targetId];
         const style = this._classifyAttackStyle(ev);
-        const isEnemyAtk = atk ? atk.team === 'enemy' : false;
+        // 右下（自軍）から左上（敵軍）への攻撃時に斬撃向きを反転
+        const isRightToLeftAtk = atk ? atk.team === 'ally' : true;
 
         if (style === 'shot') {
           // 射撃（弓矢・貫通矢・投擲短剣）
@@ -410,7 +411,7 @@
               x: pos.x,
               y: pos.y - 56,
               color: elemInfo.color,
-              flip: isEnemyAtk !== isSecondHit,
+              flip: isRightToLeftAtk !== isSecondHit,
               cross: isCross,
               t: 0,
               dur: isCross ? 0.34 : 0.28
@@ -496,16 +497,16 @@
         sound.playGuard();
         const pos = this.unitToScreen(g);
         this.spawnFloatText(pos.x, pos.y - 126, '🛡️ GUARD!', '#93c5fd', 16, 1.0);
-        // かばう専用：輝く紋章シールド展開＋弾き火花
+        // かばう専用：輝く紋章シールド展開＋弾き火花（正面側：自軍は左、敵軍は右）
         this.effects.push({
           kind: 'shieldGuard',
-          x: pos.x + (g.team === 'ally' ? 22 : -22),
+          x: pos.x + (g.team === 'ally' ? -22 : 22),
           y: pos.y - 54,
           color: '#60a5fa',
           t: 0,
           dur: 0.42
         });
-        this._spawnBurstParticles(pos.x + (g.team === 'ally' ? 22 : -22), pos.y - 54, '#bae6fd', 10, { shape: 'spark', speedMin: 80, speedMax: 190 });
+        this._spawnBurstParticles(pos.x + (g.team === 'ally' ? -22 : 22), pos.y - 54, '#bae6fd', 10, { shape: 'spark', speedMin: 80, speedMax: 190 });
       } else if (ev.type === 'buff') {
         const tgt = findUnit(ev.targetId);
         if (!tgt) return;
@@ -571,10 +572,12 @@
         this.screenShake = Math.max(this.screenShake, tid === 'tower' ? 18 : tid === 'chariot' ? 16 : 14);
         this.screenFlash = { alpha: 0.52, color: tarot.color || '#fde047' };
 
-        // 発動陣営と対象陣営の盤面中心座標を取得
-        const casterCenter = ev.team === 'ally' ? this.isoToScreen(1, 1) : this.isoToScreen(5, 1);
-        const enemyCenter = ev.team === 'ally' ? this.isoToScreen(5, 1) : this.isoToScreen(1, 1);
-        const boardCenter = this.isoToScreen(3, 1);
+        // 発動陣営と対象陣営の盤面中心座標を取得（敵軍＝左上 gx=1、自軍＝右下 gx=4.45）
+        const allyCenter = this.isoToScreen(BOARD_MAX_GX - 1, 1);
+        const enemyGridCenter = this.isoToScreen(1, 1);
+        const casterCenter = ev.team === 'ally' ? allyCenter : enemyGridCenter;
+        const enemyCenter = ev.team === 'ally' ? enemyGridCenter : allyCenter;
+        const boardCenter = this.isoToScreen(BOARD_MAX_GX / 2, 1);
 
         // 1. 共通のドラマチック暗転＋巨大アルカナ大魔法陣
         this.effects.push({
@@ -1184,11 +1187,11 @@
     }
 
     _drawBoard(ctx, engine) {
-      // 奥（y小）から手前（y大）の順に全タイルを描画（自軍 gx=0..2、敵軍 gx=3.6..5.6）
+      // 奥（y小）から手前（y大）の順に全タイルを描画（敵軍 gx=0..2、自軍 gx=3.45..5.45）
       const tiles = [];
-      for (const team of ['ally', 'enemy']) {
+      for (const team of ['enemy', 'ally']) {
         for (let col = 0; col < 3; col++) {
-          const gx = team === 'ally' ? col : ENEMY_MAX_GX - col;
+          const gx = team === 'enemy' ? col : BOARD_MAX_GX - col;
           for (let gy = 0; gy <= 2; gy++) {
             const pos = this.isoToScreen(gx, gy);
             tiles.push({ gx, gy, team, col, row: gy, x: pos.x, y: pos.y });
@@ -1212,7 +1215,7 @@
         this._drawIsoTile(ctx, tile, isSelected, isHover, engine.phase === 'prep');
       }
 
-      // 列ラベル（後・中・前 ｜ 前・中・後）を左下辺に沿って切れない位置へくっきり表示
+      // 列ラベル（敵軍：後・中・前 ｜ 自軍：前・中・後）を左下辺に沿って切れない位置へくっきり表示
       ctx.save();
       ctx.font = '900 26px "Segoe UI", "Hiragino Kaku Gothic ProN", sans-serif';
       ctx.textAlign = 'center';
@@ -1223,14 +1226,14 @@
         const p = this.isoToScreen(c, 2.66);
         const ly = Math.min(LOGICAL_H - 12, p.y + 16);
         ctx.strokeText(colShort[c], p.x, ly);
-        ctx.fillStyle = c === 2 ? '#fde047' : '#bae6fd';
+        ctx.fillStyle = c === 2 ? '#fca5a5' : '#e2e8f0';
         ctx.fillText(colShort[c], p.x, ly);
       }
       for (let c = 0; c < 3; c++) {
-        const p = this.isoToScreen(ENEMY_MAX_GX - c, 2.66);
+        const p = this.isoToScreen(BOARD_MAX_GX - c, 2.66);
         const ly = Math.min(LOGICAL_H - 12, p.y + 16);
         ctx.strokeText(colShort[c], p.x, ly);
-        ctx.fillStyle = c === 2 ? '#fca5a5' : '#e2e8f0';
+        ctx.fillStyle = c === 2 ? '#fde047' : '#bae6fd';
         ctx.fillText(colShort[c], p.x, ly);
       }
       ctx.restore();
@@ -1708,8 +1711,9 @@
       const breathScaleX = 1 - Math.sin(breathPhase) * 0.012;
       const lunge = unit.animAttack > 0 ? Math.sin(unit.animAttack * Math.PI) * 30 : 0;
       const knockback = unit.animHit > 0 ? Math.sin(unit.animHit * Math.PI) * -10 : 0;
-      const dirX = isAlly ? 1 : -1;
-      const dirY = isAlly ? 0.34 : -0.34;
+      // 攻撃の踏み込み方向（自軍は右下→左上へ、敵軍は左上→右下へ）
+      const dirX = isAlly ? -1 : 1;
+      const dirY = isAlly ? -0.34 : 0.34;
       const footX = base.x + (lunge + knockback) * dirX;
       const footY = base.y + (lunge + knockback) * dirY + 10;
 
@@ -1754,7 +1758,8 @@
       const spriteImg = this.charImages[unit.roleId];
       ctx.save();
       ctx.translate(footX, footY);
-      const facing = isAlly ? 1 : -1;
+      // キャラの向き（自軍は左向き・敵軍は右向き）
+      const facing = isAlly ? -1 : 1;
       const atkZoom = unit.animAttack > 0 ? 1 + Math.sin(unit.animAttack * Math.PI) * 0.08 : 1;
       ctx.scale(facing * breathScaleX * atkZoom, breathScaleY * atkZoom);
 
