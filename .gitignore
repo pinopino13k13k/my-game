@@ -1,0 +1,8 @@
+# パソコンでテスト起動するときだけ使う専用ファイル（GitHubには上げない）
+iPhoneで試す.bat
+start-iphone-preview.ps1
+
+# OSが自動で作る一時ファイル
+Thumbs.db
+desktop.ini
+.DS_Store
