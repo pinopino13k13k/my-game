@@ -1,0 +1,26 @@
+{
+  "name": "MY GAME ARCADE",
+  "short_name": "MY GAME",
+  "description": "ブロック崩しやビート・グラビティ・シフトが遊べる自作ゲーム集",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070b24",
+  "theme_color": "#0d1861",
+  "lang": "ja",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
