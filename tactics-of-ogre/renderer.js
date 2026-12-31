@@ -14,12 +14,13 @@
   const LOGICAL_W = 1280;
   const LOGICAL_H = 720;
 
-  // アイソメトリック・タイル寸法と原点（左上：自軍 → 右下：敵軍 のクォータービュー）
-  const TILE_W = 160;
-  const TILE_H = 80;
-  const TILE_DEPTH = 16;
-  const ORIGIN_X = 480;
-  const ORIGIN_Y = 225;
+  // なだらかなクォータービュー・タイル寸法と原点（戦闘エリア＆キャラクターを最大限大きく表示）
+  const TILE_W = 216;
+  const TILE_H = 76;
+  const TILE_DEPTH = 18;
+  const ORIGIN_X = 446;
+  const ORIGIN_Y = 301;
+  const ENEMY_MAX_GX = 5.6; // 自軍 gx=0..2、中央ギャップ 0.6、敵軍 gx=3.6..5.6
 
   class BattleRenderer {
     constructor(canvas) {
@@ -157,16 +158,16 @@
     /**
      * チーム＋(col, row) を戦場全体のグリッド座標 (gx, gy) へ変換
      * 自軍：gx = col (0:後衛, 1:中衛, 2:前衛)
-     * 敵軍：gx = 6 - col (4:前衛, 5:中衛, 6:後衛) ※中央ギャップ gx=3 を挟んで対向
+     * 敵軍：gx = ENEMY_MAX_GX - col (3.6:前衛, 4.6:中衛, 5.6:後衛)
      */
     teamToGlobalGrid(team, col, row) {
-      const gx = team === 'ally' ? col : 6 - col;
+      const gx = team === 'ally' ? col : ENEMY_MAX_GX - col;
       return { gx, gy: row };
     }
 
     /**
      * グリッド座標 (gx, gy) を画面論理座標 (x, y) へ変換（タイル中心）
-     * 左上（自軍後衛 gx=0）から右下（敵軍後衛 gx=6）へ向かうクォータービュー
+     * 左上（自軍後衛 gx=0）から右下（敵軍後衛 gx=5.6）へ向かうなだらかなクォータービュー
      */
     isoToScreen(gx, gy) {
       return {
@@ -179,13 +180,13 @@
      * ユニットの現在位置（スライド補間済み）を画面座標へ変換
      */
     unitToScreen(unit) {
-      const gx = unit.team === 'ally' ? unit.visualCol : 6 - unit.visualCol;
+      const gx = unit.team === 'ally' ? unit.visualCol : ENEMY_MAX_GX - unit.visualCol;
       return this.isoToScreen(gx, unit.visualRow);
     }
 
     /**
      * 画面論理座標 (lx, ly) からクリックされたタイル { team, col, row } を逆算
-     * engine が渡された場合は、キャラ本体の当たり判定を最優先（手前から順に判定）する
+     * engine が渡された場合は、拡大されたキャラ本体の当たり判定を最優先（手前から順に判定）する
      */
     screenToTile(lx, ly, engine = null) {
       // 1. まず生存ユニットの体・頭・バー周辺へのクリックを手前から優先判定
@@ -198,28 +199,38 @@
         for (const item of alive) {
           const { unit, pos } = item;
           if (
-            lx >= pos.x - 42 &&
-            lx <= pos.x + 42 &&
-            ly >= pos.y - 132 &&
-            ly <= pos.y + 14
+            lx >= pos.x - 62 &&
+            lx <= pos.x + 62 &&
+            ly >= pos.y - 205 &&
+            ly <= pos.y + 18
           ) {
             return { team: unit.team, col: unit.col, row: unit.row };
           }
         }
       }
 
-      // 2. ユニットに当たらなければタイルひし形面を判定
+      // 2. ユニットに当たらなければタイルひし形面を判定（自軍 gx=0..2 ／ 敵軍 gx=3.6..5.6）
       const u = (lx - ORIGIN_X) / (TILE_W / 2); // gx - gy
       const v = (ly - ORIGIN_Y) / (TILE_H / 2); // gx + gy
       const gxFloat = (u + v) / 2;
       const gyFloat = (v - u) / 2;
-      const gx = Math.round(gxFloat);
       const gy = Math.round(gyFloat);
 
-      if (Math.abs(gxFloat - gx) + Math.abs(gyFloat - gy) > 0.54) return null;
       if (gy < 0 || gy > 2) return null;
-      if (gx >= 0 && gx <= 2) return { team: 'ally', col: gx, row: gy };
-      if (gx >= 4 && gx <= 6) return { team: 'enemy', col: 6 - gx, row: gy };
+
+      // 自軍グリッド判定 (gx = 0, 1, 2)
+      const allyGx = Math.round(gxFloat);
+      if (allyGx >= 0 && allyGx <= 2 && Math.abs(gxFloat - allyGx) + Math.abs(gyFloat - gy) <= 0.54) {
+        return { team: 'ally', col: allyGx, row: gy };
+      }
+
+      // 敵軍グリッド判定 (gx = 3.6, 4.6, 5.6 -> col = 2, 1, 0)
+      const enemyCol = Math.round(ENEMY_MAX_GX - gxFloat);
+      const enemyGx = ENEMY_MAX_GX - enemyCol;
+      if (enemyCol >= 0 && enemyCol <= 2 && Math.abs(gxFloat - enemyGx) + Math.abs(gyFloat - gy) <= 0.54) {
+        return { team: 'enemy', col: enemyCol, row: gy };
+      }
+
       return null;
     }
 
@@ -864,23 +875,23 @@
         ctx.restore();
       }
 
-      // 自軍・敵軍エリアのガイド文字（どの背景でも読みやすいよう縁取り付き）
+      // 自軍・敵軍エリアのガイド文字（スマホでも一目で読める大型サイズ＆太縁取り）
       ctx.save();
-      ctx.font = '800 13px "Segoe UI", "Hiragino Kaku Gothic ProN", sans-serif';
-      ctx.lineWidth = 4;
-      ctx.strokeStyle = 'rgba(2, 6, 23, 0.88)';
+      ctx.font = '900 22px "Segoe UI", "Hiragino Kaku Gothic ProN", sans-serif';
+      ctx.lineWidth = 5;
+      ctx.strokeStyle = 'rgba(2, 6, 23, 0.92)';
 
       ctx.textAlign = 'left';
-      const allyGuide = '▼ 自軍エリア（クリックで選択／再クリックで解除・ドラッグで入替）';
-      ctx.strokeText(allyGuide, 22, 690);
+      const allyGuide = '▼ 自軍（タップ選択・ドラッグ入替）';
+      ctx.strokeText(allyGuide, 22, 694);
       ctx.fillStyle = '#bae6fd';
-      ctx.fillText(allyGuide, 22, 690);
+      ctx.fillText(allyGuide, 22, 694);
 
       ctx.textAlign = 'right';
-      const enemyGuide = '▲ 敵軍エリア（クリックで詳細確認）';
-      ctx.strokeText(enemyGuide, LOGICAL_W - 22, 690);
+      const enemyGuide = '▲ 敵軍';
+      ctx.strokeText(enemyGuide, LOGICAL_W - 22, 694);
       ctx.fillStyle = '#fecdd3';
-      ctx.fillText(enemyGuide, LOGICAL_W - 22, 690);
+      ctx.fillText(enemyGuide, LOGICAL_W - 22, 694);
       ctx.restore();
     }
 
@@ -1192,15 +1203,15 @@
     }
 
     _drawBoard(ctx, engine) {
-      // 奥（y小）から手前（y大）の順に全タイルを描画
+      // 奥（y小）から手前（y大）の順に全タイルを描画（自軍 gx=0..2、敵軍 gx=3.6..5.6）
       const tiles = [];
-      for (let gx = 0; gx <= 6; gx++) {
-        if (gx === 3) continue; // 中央ギャップ
-        for (let gy = 0; gy <= 2; gy++) {
-          const team = gx <= 2 ? 'ally' : 'enemy';
-          const col = team === 'ally' ? gx : 6 - gx;
-          const pos = this.isoToScreen(gx, gy);
-          tiles.push({ gx, gy, team, col, row: gy, x: pos.x, y: pos.y });
+      for (const team of ['ally', 'enemy']) {
+        for (let col = 0; col < 3; col++) {
+          const gx = team === 'ally' ? col : ENEMY_MAX_GX - col;
+          for (let gy = 0; gy <= 2; gy++) {
+            const pos = this.isoToScreen(gx, gy);
+            tiles.push({ gx, gy, team, col, row: gy, x: pos.x, y: pos.y });
+          }
         }
       }
       tiles.sort((a, b) => a.y - b.y);
@@ -1220,25 +1231,24 @@
         this._drawIsoTile(ctx, tile, isSelected, isHover, engine.phase === 'prep');
       }
 
-      // 列ラベル（後・中・前 ｜ 前・中・後衛）を左下辺に沿って縁取り付きでくっきり表示
+      // 列ラベル（後・中・前 ｜ 前・中・後）をスマホでもクッキリ読める大型サイズで表示
       ctx.save();
-      ctx.font = '800 13px "Segoe UI", "Hiragino Kaku Gothic ProN", sans-serif';
+      ctx.font = '900 26px "Segoe UI", "Hiragino Kaku Gothic ProN", sans-serif';
       ctx.textAlign = 'center';
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = 'rgba(2, 6, 23, 0.9)';
-      const allyShort = ['後', '中', '前'];
+      ctx.lineWidth = 5.5;
+      ctx.strokeStyle = 'rgba(2, 6, 23, 0.94)';
+      const colShort = ['後', '中', '前'];
       for (let c = 0; c < 3; c++) {
-        const p = this.isoToScreen(c, 2.72);
-        ctx.strokeText(allyShort[c], p.x, p.y + 10);
+        const p = this.isoToScreen(c, 2.75);
+        ctx.strokeText(colShort[c], p.x, p.y + 14);
         ctx.fillStyle = c === 2 ? '#fde047' : '#bae6fd';
-        ctx.fillText(allyShort[c], p.x, p.y + 10);
+        ctx.fillText(colShort[c], p.x, p.y + 14);
       }
-      const enemyShort = ['後衛', '中', '前'];
       for (let c = 0; c < 3; c++) {
-        const p = this.isoToScreen(6 - c, 2.72);
-        ctx.strokeText(enemyShort[c], p.x, p.y + 10);
+        const p = this.isoToScreen(ENEMY_MAX_GX - c, 2.75);
+        ctx.strokeText(colShort[c], p.x, p.y + 14);
         ctx.fillStyle = c === 2 ? '#fca5a5' : '#e2e8f0';
-        ctx.fillText(enemyShort[c], p.x, p.y + 10);
+        ctx.fillText(colShort[c], p.x, p.y + 14);
       }
       ctx.restore();
     }
@@ -1698,62 +1708,62 @@
       const elem = D.ELEMENTS[unit.elem];
       const isAlly = unit.team === 'ally';
 
-      // ロールごとの身長バランス（ドワーフ重戦士は少し低くどっしり、騎士・魔導士は堂々と）
+      // ロールごとの身長バランス（大迫力表示：スマホ画面でも細部までクッキリ！）
       const roleHeights = {
-        paladin: 120,
-        knight:  104,
-        blader:  116,
-        priest:  118,
-        archer:  116,
-        wizard:  122
+        paladin: 184,
+        knight:  162,
+        blader:  178,
+        priest:  182,
+        archer:  178,
+        wizard:  188
       };
-      const charH = roleHeights[unit.roleId] || 116;
+      const charH = roleHeights[unit.roleId] || 178;
 
       // 待機時の生き生きした呼吸リズム ＋ 攻撃時の踏み込み ＋ 被弾ノックバック
       const breathPhase = this.clock * 3.4 + unit.col * 1.2 + unit.row * 1.9;
       const breathScaleY = 1 + Math.sin(breathPhase) * 0.022;
       const breathScaleX = 1 - Math.sin(breathPhase) * 0.012;
-      const lunge = unit.animAttack > 0 ? Math.sin(unit.animAttack * Math.PI) * 20 : 0;
-      const knockback = unit.animHit > 0 ? Math.sin(unit.animHit * Math.PI) * -7 : 0;
+      const lunge = unit.animAttack > 0 ? Math.sin(unit.animAttack * Math.PI) * 26 : 0;
+      const knockback = unit.animHit > 0 ? Math.sin(unit.animHit * Math.PI) * -9 : 0;
       const dirX = isAlly ? 1 : -1;
-      const dirY = isAlly ? 0.5 : -0.5;
+      const dirY = isAlly ? 0.36 : -0.36;
       const footX = base.x + (lunge + knockback) * dirX;
-      const footY = base.y + (lunge + knockback) * dirY + 6;
+      const footY = base.y + (lunge + knockback) * dirY + 8;
 
       ctx.save();
 
       // 1. 立体感を支える2重の接地シャドウ（濃い内影＋柔らかい外影）
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
       ctx.beginPath();
-      ctx.ellipse(footX, footY, 36, 15, 0, 0, Math.PI * 2);
+      ctx.ellipse(footX, footY, 54, 19, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.54)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
       ctx.beginPath();
-      ctx.ellipse(footX, footY, 26, 10, 0, 0, Math.PI * 2);
+      ctx.ellipse(footX, footY, 40, 13, 0, 0, Math.PI * 2);
       ctx.fill();
 
       // 2. 陣営＆属性リング（自軍：鮮やか属性リング、敵軍：深紅の外周＋属性リングで一目判別）
       if (!isAlly) {
-        ctx.strokeStyle = 'rgba(244, 63, 94, 0.85)';
-        ctx.lineWidth = 2.6;
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.88)';
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
-        ctx.ellipse(base.x, base.y + 6, 38, 16, 0, 0, Math.PI * 2);
+        ctx.ellipse(base.x, base.y + 8, 56, 20, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.strokeStyle = elem.color;
-      ctx.lineWidth = 2.4;
-      ctx.globalAlpha = 0.88;
+      ctx.lineWidth = 3.2;
+      ctx.globalAlpha = 0.90;
       ctx.beginPath();
-      ctx.ellipse(base.x, base.y + 6, 32, 13.5, 0, 0, Math.PI * 2);
+      ctx.ellipse(base.x, base.y + 8, 48, 17, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 1;
 
       // 挑発中は赤いパルスオーラ強調
       if (unit.buffs.taunt > 0) {
         ctx.strokeStyle = '#f43f5e';
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.ellipse(base.x, base.y + 6, 44, 19, 0, 0, Math.PI * 2);
+        ctx.ellipse(base.x, base.y + 8, 64, 24, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
 
@@ -1774,9 +1784,9 @@
         if (unit.animHit > 0.25) {
           ctx.filter = 'brightness(2.3) saturate(0.4)';
         } else if (!isAlly) {
-          ctx.filter = 'brightness(0.90) contrast(1.08) drop-shadow(0px 3px 4px rgba(80, 10, 28, 0.7))';
+          ctx.filter = 'brightness(0.90) contrast(1.08) drop-shadow(0px 4px 5px rgba(80, 10, 28, 0.72))';
         } else {
-          ctx.filter = 'drop-shadow(0px 3px 4px rgba(5, 12, 30, 0.65))';
+          ctx.filter = 'drop-shadow(0px 4px 5px rgba(5, 12, 30, 0.68))';
         }
 
         ctx.drawImage(spriteImg, -drawW / 2, -drawH, drawW, drawH);
@@ -1784,92 +1794,95 @@
       } else {
         // 画像読み込み前の簡易フォールバック
         ctx.fillStyle = role.bodyColor;
-        ctx.fillRect(-14, -64, 28, 60);
+        ctx.fillRect(-20, -90, 40, 86);
       }
       ctx.restore();
 
-      // 4. ユニット上部のミニステータスバー（キャラ頭上にすっきり配置）
-      const barW = isAlly ? 60 : 72;
+      // 4. ユニット上部の大型アイコンバッジ＆HP/ATBバー（ジョブはアイコン表記、レベルは隠し要素）
+      const barW = 92;
       const barX = base.x - barW / 2;
-      const barY = base.y - charH - 6;
+      const barY = base.y - charH - 12;
 
-      // 属性アイコン＋ロール短縮名バッジ（敵軍はレベルも表示）
-      ctx.font = '800 11px "Segoe UI", "Hiragino Kaku Gothic ProN", sans-serif';
+      // 属性アイコン ＋ ジョブアイコン（文字なし・大型でスマホでも一目で判別）
+      const badgeW = 74;
+      const badgeH = 30;
+      const badgeX = base.x - badgeW / 2;
+      const badgeY = barY - badgeH - 4;
+      ctx.fillStyle = isAlly ? 'rgba(8, 22, 54, 0.90)' : 'rgba(62, 10, 28, 0.92)';
+      ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+      ctx.strokeStyle = isAlly ? 'rgba(56, 189, 248, 0.85)' : 'rgba(251, 113, 133, 0.90)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(badgeX, badgeY, badgeW, badgeH);
+      ctx.font = '700 22px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = isAlly ? 'rgba(8, 22, 54, 0.86)' : 'rgba(58, 10, 26, 0.88)';
-      ctx.fillRect(barX - 5, barY - 16, barW + 10, 15);
-      ctx.strokeStyle = isAlly ? 'rgba(56, 189, 248, 0.65)' : 'rgba(251, 113, 133, 0.75)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(barX - 5, barY - 16, barW + 10, 15);
-      ctx.fillStyle = isAlly ? '#e0f2fe' : '#ffe4e6';
-      const headLabel = isAlly ? `${elem.icon}${role.shortName}` : `${elem.icon}${role.shortName} Lv${unit.level || 1}`;
-      ctx.fillText(headLabel, base.x, barY - 4);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(`${elem.icon} ${role.jobIcon || ''}`, base.x, badgeY + 23);
 
-      // HPバー背景
+      // HPバー背景（スマホでもはっきり見える太さ）
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(barX, barY, barW, 7);
+      ctx.fillRect(barX, barY, barW, 12);
       const hpRatio = Math.max(0, Math.min(1, unit.hp / unit.maxHp));
       ctx.fillStyle = hpRatio > 0.5 ? '#22c55e' : hpRatio > 0.25 ? '#eab308' : '#ef4444';
-      ctx.fillRect(barX + 1, barY + 1, (barW - 2) * hpRatio, 5);
+      ctx.fillRect(barX + 1.5, barY + 1.5, (barW - 3) * hpRatio, 9);
 
       // バリア（シールド）がある場合はシアン色の重なりバー
       if (unit.shield > 0) {
         const shieldRatio = Math.min(1, unit.shield / 120);
         ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(barX + 1, barY + 1, (barW - 2) * shieldRatio, 2.5);
+        ctx.fillRect(barX + 1.5, barY + 1.5, (barW - 3) * shieldRatio, 4.5);
       }
 
       // ATBバー（行動ゲージ）
       ctx.fillStyle = '#0f172a';
-      ctx.fillRect(barX, barY + 8, barW, 4);
+      ctx.fillRect(barX, barY + 13, barW, 7);
       const atbRatio = Math.max(0, Math.min(1, unit.atb / 100));
       ctx.fillStyle = unit.stunTimer > 0 ? '#94a3b8' : '#facc15';
-      ctx.fillRect(barX + 1, barY + 9, (barW - 2) * atbRatio, 2);
+      ctx.fillRect(barX + 1.5, barY + 14.5, (barW - 3) * atbRatio, 4);
 
-      // 状態異常アイコン一覧を右上に小さく並べる
+      // 状態異常アイコン一覧を右上に大きく並べる
       const statusKeys = Object.keys(unit.statuses);
       if (statusKeys.length > 0) {
-        ctx.font = '12px sans-serif';
+        ctx.font = '22px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
         statusKeys.slice(0, 3).forEach((sid, idx) => {
           const info = D.AILMENTS[sid];
           if (info) {
-            ctx.fillText(info.icon, barX + barW + 11 + idx * 13, barY + 6);
+            ctx.fillText(info.icon, barX + barW + 18 + idx * 24, barY + 12);
           }
         });
       }
 
-      // バフアイコン（剣/盾/羽）を左上に小さく表示
+      // バフアイコン（剣/盾/羽）を左上に大きく表示
       let buffIcons = '';
       if (unit.buffs.atkUp > 0) buffIcons += '⚔';
       if (unit.buffs.defUp > 0) buffIcons += '🛡';
       if (unit.buffs.spdUp > 0 || unit.buffs.evadeUp > 0) buffIcons += '💨';
       if (buffIcons) {
-        ctx.font = '11px sans-serif';
+        ctx.font = '20px sans-serif';
         ctx.fillStyle = '#7dd3fc';
-        ctx.fillText(buffIcons, barX - 11, barY + 6);
+        ctx.fillText(buffIcons, barX - 20, barY + 12);
       }
 
-      // 選択中のキャラには頭上にわかりやすいマーカーを表示
+      // 選択中のキャラには頭上に大きくわかりやすいマーカーを表示
       const isUnitSelected =
         this.selectedTile &&
         this.selectedTile.team === unit.team &&
         this.selectedTile.col === unit.col &&
         this.selectedTile.row === unit.row;
       if (isUnitSelected) {
-        const bounce = Math.sin(this.clock * 7) * 3;
-        const tagY = barY - 25 + bounce;
+        const bounce = Math.sin(this.clock * 7) * 4;
+        const tagY = badgeY - 12 + bounce;
         const isMove = this.moveMode && engine.phase === 'prep' && unit.team === 'ally';
-        const tagText = isMove ? '🔀 移動先を選択' : '▼ 選択中';
-        ctx.font = '800 11px "Segoe UI", "Hiragino Kaku Gothic ProN", sans-serif';
-        const tw = ctx.measureText(tagText).width + 14;
-        ctx.fillStyle = isMove ? 'rgba(2, 132, 199, 0.95)' : 'rgba(202, 138, 4, 0.95)';
-        ctx.fillRect(base.x - tw / 2, tagY - 12, tw, 16);
+        const tagText = isMove ? '🔀 移動先をタップ' : '▼ 選択中';
+        ctx.font = '900 22px "Segoe UI", "Hiragino Kaku Gothic ProN", sans-serif';
+        const tw = ctx.measureText(tagText).width + 24;
+        ctx.fillStyle = isMove ? 'rgba(2, 132, 199, 0.96)' : 'rgba(202, 138, 4, 0.96)';
+        ctx.fillRect(base.x - tw / 2, tagY - 24, tw, 30);
         ctx.strokeStyle = isMove ? '#bae6fd' : '#fef9c3';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(base.x - tw / 2, tagY - 12, tw, 16);
+        ctx.lineWidth = 2.4;
+        ctx.strokeRect(base.x - tw / 2, tagY - 24, tw, 30);
         ctx.fillStyle = '#ffffff';
         ctx.textAlign = 'center';
-        ctx.fillText(tagText, base.x, tagY);
+        ctx.fillText(tagText, base.x, tagY - 1);
       }
 
       ctx.restore();
@@ -2970,13 +2983,16 @@
       ctx.textAlign = 'center';
       for (const ft of this.floatTexts) {
         const alpha = Math.min(1, (1 - ft.t / ft.dur) * 1.5);
+        // iPhone等の縮小表示でもハッキリ読めるよう、フローティング文字を約2倍サイズへ拡大
+        const scaledSize = Math.max(24, Math.round(ft.size * 1.95));
         ctx.globalAlpha = alpha;
-        ctx.font = `900 ${ft.size}px "Segoe UI", "Hiragino Kaku Gothic ProN", sans-serif`;
-        ctx.lineWidth = 4;
-        ctx.strokeStyle = 'rgba(2, 6, 23, 0.92)';
-        ctx.strokeText(ft.text, ft.x, ft.y);
+        ctx.font = `900 ${scaledSize}px "Segoe UI", "Hiragino Kaku Gothic ProN", sans-serif`;
+        ctx.lineWidth = Math.max(5.5, scaledSize * 0.18);
+        ctx.lineJoin = 'round';
+        ctx.strokeStyle = 'rgba(2, 6, 23, 0.95)';
+        ctx.strokeText(ft.text, ft.x, ft.y - 36);
         ctx.fillStyle = ft.color;
-        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.fillText(ft.text, ft.x, ft.y - 36);
       }
       ctx.restore();
     }

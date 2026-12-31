@@ -1712,219 +1712,354 @@ html, body {
   to { transform: translateX(110%); }
 }
 
-/* ===== スマホ・小型タブレット横画面向けの超コンパクト1画面最適化 ===== */
-@media (max-height: 540px), (max-width: 1020px) {
+/* ===== スマホ・iPhone横画面向け：文字サイズ2倍以上の大画面・高視認性最適化 ===== */
+@media (max-height: 560px), (max-width: 1020px) {
   .app-root {
     padding: calc(4px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));
-    gap: 4px;
+    gap: 5px;
   }
 
   .top-hud {
-    padding: 4px 7px;
-    gap: 4px;
-    border-radius: 8px;
-  }
-
-  .brand-title {
-    font-size: 0.82rem;
-    letter-spacing: 0.03em;
-  }
-
-  .stage-pill, .phase-pill {
-    font-size: 0.62rem;
-    padding: 2px 6px;
-  }
-
-  .formation-chip {
-    padding: 3px 6px;
-    font-size: 0.66rem;
-    gap: 4px;
-  }
-
-  .chip-label, .enemy-mana-mini {
-    display: none;
-  }
-
-  .cost-pill {
-    font-size: 0.64rem;
-    padding: 1px 5px;
-  }
-
-  .timer-box {
-    padding: 2px 6px;
-  }
-
-  .timer-val {
-    font-size: 0.76rem;
-  }
-
-  .btn-hud, .btn-sm {
-    padding: 4px 6px;
-    font-size: 0.68rem;
-  }
-
-  .btn-hud-music {
-    padding: 4px 5px;
-    font-size: 0.64rem;
-  }
-
-  .btn-accent {
-    min-width: 38px;
-  }
-
-  .main-layout {
-    grid-template-columns: minmax(0, 1fr) 252px;
-    gap: 4px 5px;
-  }
-
-  .main-layout.panel-collapsed {
-    grid-template-columns: 118px minmax(0, 1fr) 28px;
-    gap: 4px;
-  }
-
-  .main-layout.panel-collapsed .tarot-bar {
-    padding: 5px;
-    gap: 4px;
-  }
-
-  .main-layout.panel-collapsed .tarot-card-btn {
-    padding: 3px 5px;
-  }
-
-  .handle-label {
-    font-size: 0.64rem;
-  }
-
-  .canvas-frame {
+    padding: 5px 8px;
+    gap: 6px;
     border-radius: 9px;
   }
 
-  .tarot-bar {
-    grid-template-columns: 112px minmax(0, 1fr);
+  /* スマホ横画面では補助表示を絞って、主要ボタンと数値を2倍以上に大きく見やすく表示 */
+  .brand-title,
+  .phase-pill,
+  .chip-label,
+  .enemy-mana-mini,
+  .formation-chip.enemy,
+  .btn-hud-music {
+    display: none;
+  }
+
+  .stage-pill {
+    font-size: 14px;
+    padding: 4px 10px;
+  }
+
+  .formation-chip {
+    padding: 4px 9px;
+    font-size: 14px;
+    gap: 6px;
+  }
+
+  .cost-pill {
+    font-size: 13px;
+    padding: 2px 7px;
+  }
+
+  .timer-box {
+    padding: 4px 9px;
+  }
+
+  .timer-val {
+    font-size: 15px;
+  }
+
+  .btn-hud, .btn-sm {
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+
+  .btn-xs {
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+
+  .btn-accent {
+    min-width: 46px;
+  }
+
+  .main-layout {
+    grid-template-columns: minmax(0, 1fr) 292px;
+    gap: 5px 6px;
+  }
+
+  .main-layout.panel-collapsed {
+    grid-template-columns: 154px minmax(0, 1fr) 36px;
     gap: 5px;
-    padding: 5px 6px;
-    border-radius: 8px;
+  }
+
+  .side-collapse-btn {
+    flex: 0 0 36px;
+    font-size: 15px;
+  }
+
+  .handle-arrow {
+    font-size: 16px;
+  }
+
+  .handle-label {
+    font-size: 14px;
+  }
+
+  .canvas-frame {
+    border-radius: 10px;
+  }
+
+  .tarot-bar {
+    grid-template-columns: 126px minmax(0, 1fr);
+    gap: 6px;
+    padding: 6px 8px;
+    border-radius: 9px;
   }
 
   .mana-panel {
-    gap: 3px;
-    padding-right: 6px;
+    gap: 4px;
+    padding-right: 7px;
   }
 
   .mana-header {
-    font-size: 0.66rem;
+    font-size: 13px;
   }
 
   .mana-track {
-    height: 8px;
+    height: 11px;
   }
 
   .mana-rate {
-    font-size: 0.6rem;
+    font-size: 12px;
   }
 
   .tarot-cards {
-    gap: 4px;
+    gap: 5px;
   }
 
   .tarot-card-btn {
-    padding: 4px 6px;
-    gap: 1px;
-    border-radius: 7px;
+    padding: 6px 7px;
+    gap: 2px;
+    border-radius: 8px;
   }
 
   .tarot-name {
-    font-size: 0.64rem;
+    font-size: 13px;
   }
 
   .tarot-cost {
-    font-size: 0.6rem;
-    padding: 0 4px;
+    font-size: 13px;
+    padding: 1px 6px;
   }
 
   .tarot-jp {
-    font-size: 0.64rem;
+    font-size: 13.5px;
   }
 
   .tarot-desc {
     display: none;
   }
 
+  .main-layout.panel-collapsed .tarot-bar {
+    padding: 6px;
+    gap: 5px;
+  }
+
+  .main-layout.panel-collapsed .tarot-card-btn {
+    padding: 5px 7px;
+  }
+
+  /* 右側パネル全体の文字を2倍以上（13px〜16px）に拡大 */
   .side-tab-btn {
-    padding: 4px 3px;
-    font-size: 0.66rem;
+    padding: 7px 4px;
+    font-size: 13.5px;
   }
 
   .panel-card {
-    padding: 6px 7px;
-    border-radius: 8px;
+    padding: 8px 10px;
+    border-radius: 9px;
   }
 
   .panel-title-row {
-    margin-bottom: 5px;
+    margin-bottom: 6px;
   }
 
   .panel-title-row h3 {
-    font-size: 0.74rem;
+    font-size: 15px;
+  }
+
+  .panel-hint {
+    font-size: 12.5px;
+  }
+
+  .tactic-grid {
+    gap: 5px;
   }
 
   .tactic-btn {
-    padding: 4px 3px;
-    font-size: 0.66rem;
+    padding: 7px 4px;
+    font-size: 13.5px;
+  }
+
+  .select-group {
+    grid-template-columns: 46px minmax(0, 1fr);
+    font-size: 14px;
+  }
+
+  .select-group select {
+    padding: 6px 8px;
+    font-size: 14px;
+  }
+
+  .inspector-body {
+    font-size: 14px;
+    gap: 8px;
+  }
+
+  .inspector-empty {
+    font-size: 13.5px;
   }
 
   .unit-portrait {
-    width: 42px;
-    height: 42px;
+    width: 54px;
+    height: 54px;
   }
 
   .unit-name-lg {
-    font-size: 0.82rem;
+    font-size: 16px;
   }
 
-  .unit-sub-meta, .panel-hint {
-    font-size: 0.64rem;
+  .unit-sub-meta {
+    font-size: 13px;
+  }
+
+  .stat-pill span {
+    font-size: 12px;
   }
 
   .stat-pill strong {
-    font-size: 0.72rem;
+    font-size: 15px;
+  }
+
+  .skill-box {
+    font-size: 13.5px;
+  }
+
+  .skill-tag {
+    font-size: 12px;
+  }
+
+  .fixed-elem-box {
+    font-size: 13.5px;
+  }
+
+  .recruit-grid {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+
+  .recruit-head {
+    font-size: 15px;
+  }
+
+  .recruit-meta {
+    font-size: 13px;
+  }
+
+  .stage-grid {
+    grid-template-columns: 1fr;
+    gap: 6px;
   }
 
   .stage-card-btn {
-    padding: 4px 5px;
+    padding: 7px 9px;
+    gap: 3px;
   }
 
   .stage-card-top {
-    font-size: 0.64rem;
+    font-size: 14.5px;
+  }
+
+  .stage-state {
+    font-size: 12.5px;
   }
 
   .stage-card-meta, .stage-card-diff {
-    font-size: 0.6rem;
+    font-size: 13px;
+  }
+
+  .stage-brief {
+    font-size: 13.5px;
+  }
+
+  .battle-log {
+    font-size: 13.5px;
+    gap: 5px;
+  }
+
+  .battle-log li {
+    padding: 6px 8px;
+  }
+
+  /* カットイン・モーダル・警告バナーも大きく読みやすく */
+  .warning-banner {
+    font-size: 15px;
+    padding: 8px 16px;
+  }
+
+  .chain-num {
+    font-size: 28px;
+  }
+
+  .chain-meta strong {
+    font-size: 15px;
   }
 
   .cutin-title {
-    font-size: 1.2rem;
+    font-size: 24px;
+  }
+
+  .cutin-sub {
+    font-size: 15px;
   }
 
   .cutin-icon {
-    font-size: 1.8rem;
+    font-size: 32px;
+  }
+
+  .modal-header h2 {
+    font-size: 17px;
+  }
+
+  .tab-btn {
+    font-size: 14px;
+    padding: 8px 12px;
   }
 
   .summary-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .kpi-box span {
+    font-size: 12.5px;
+  }
+
+  .kpi-box strong {
+    font-size: 17px;
+  }
+
+  .stat-bar-head {
+    font-size: 14.5px;
+  }
+
+  .bar-line {
+    font-size: 13px;
+  }
+
+  .toast {
+    font-size: 14.5px;
+    padding: 10px 18px;
+  }
 }
 
-/* 極小画面のスマホ（iPhone SE等）ではブランドタイトルを省略して操作領域を確保 */
+/* 極小横幅のスマホ（iPhone SE等）での調整 */
 @media (max-width: 740px) and (orientation: landscape), (max-height: 740px) and (orientation: portrait) and (max-width: 900px) {
-  .brand-title {
-    display: none;
-  }
   .main-layout {
-    grid-template-columns: minmax(0, 1fr) 232px;
+    grid-template-columns: minmax(0, 1fr) 264px;
   }
   .main-layout.panel-collapsed {
-    grid-template-columns: 108px minmax(0, 1fr) 26px;
+    grid-template-columns: 140px minmax(0, 1fr) 34px;
   }
 }
 

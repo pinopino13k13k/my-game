@@ -400,7 +400,7 @@
       el.stageSelect.value = st.stageBg;
     }
     logItems = [];
-    pushLog(`🗺️ ${st.name}「${st.title}」（敵${st.units.length}体・Lv.${st.enemyLevel}）を選択！`, 'system');
+    pushLog(`🗺️ ${st.name}「${st.title}」（敵${st.units.length}体）を選択！`, 'system');
     syncAllUI();
   }
 
@@ -425,7 +425,7 @@
             <strong>${st.name}</strong>
             <span class="stage-state">${badge}</span>
           </div>
-          <div class="stage-card-meta">敵${st.units.length}体 ・ Lv.${st.enemyLevel}</div>
+          <div class="stage-card-meta">敵 ${st.units.length} 体</div>
           <div class="stage-card-diff">${st.difficulty}</div>
         </button>
       `;
@@ -436,7 +436,7 @@
       const bgInfo = D.STAGES.find((b) => b.id === st.stageBg);
       const best = campaignProgress.bestTimes[String(st.number)];
       el.campaignStageInfo.innerHTML = `
-        <strong>${st.name}：${st.title}</strong>（${bgInfo ? bgInfo.name : ''} ／ 敵${st.units.length}体・Lv.${st.enemyLevel}）
+        <strong>${st.name}：${st.title}</strong>（${bgInfo ? bgInfo.name : ''} ／ 敵${st.units.length}体）
         ${best ? `<span class="best-time-tag">最短 ${formatTime(best)}</span>` : ''}<br>
         <span>${st.desc}</span>
       `;
@@ -447,10 +447,10 @@
   }
 
   function syncHeaderAndTarots() {
-    // 現在のステージ表示ピル
+    // 現在のステージ表示ピル（敵レベルは隠し要素のため非表示）
     if (engine.currentStage) {
       const st = engine.currentStage;
-      el.stagePill.textContent = `${st.name} (敵${st.units.length}体 Lv.${st.enemyLevel})`;
+      el.stagePill.textContent = `${st.name} (敵${st.units.length}体)`;
       el.stagePill.classList.remove('free');
     } else {
       el.stagePill.textContent = 'フリー対戦';
@@ -612,7 +612,7 @@
           <div style="display:flex; align-items:center; gap:9px;">
             <img class="unit-portrait" src="${role.sprite}" alt="${unit.name}" />
             <div>
-              <div class="unit-name-lg">${elem.icon} ${unit.name}${team === 'enemy' ? ` <span class="lv-tag">Lv.${unit.level || 1}</span>` : ''}</div>
+              <div class="unit-name-lg">${elem.icon}${role.jobIcon || ''} ${unit.name}</div>
               <div class="unit-sub-meta">${role.raceGender || ''} ｜ HP ${unit.hp}/${unit.maxHp}${unit.shield > 0 ? ` (+${unit.shield})` : ''}</div>
             </div>
           </div>
@@ -1426,7 +1426,7 @@
         clearBannerHtml = `
           <div class="clear-banner">
             <div class="clear-banner-title">🎉 ${curStage.name}「${curStage.title}」CLEAR！</div>
-            <div class="clear-banner-sub">${isFirstClear ? `✨ 新ステージ【${nextStageObj.name}：${nextStageObj.title}（敵${nextStageObj.units.length}体・Lv.${nextStageObj.enemyLevel}）】が解放されました！` : `次の【${nextStageObj.name}（敵${nextStageObj.units.length}体・Lv.${nextStageObj.enemyLevel}）】へ挑戦できます！`}</div>
+            <div class="clear-banner-sub">${isFirstClear ? `✨ 新ステージ【${nextStageObj.name}：${nextStageObj.title}（敵${nextStageObj.units.length}体）】が解放されました！` : `次の【${nextStageObj.name}（敵${nextStageObj.units.length}体）】へ挑戦できます！`}</div>
           </div>
         `;
       } else {
@@ -1450,7 +1450,7 @@
 
     // 「次のステージへ進む」ボタンの表示切替
     if (nextStageObj) {
-      el.resultNextStageBtn.textContent = `▶ ${nextStageObj.name} へ進む（敵${nextStageObj.units.length}体 Lv.${nextStageObj.enemyLevel}）`;
+      el.resultNextStageBtn.textContent = `▶ ${nextStageObj.name} へ進む（敵${nextStageObj.units.length}体）`;
       el.resultNextStageBtn.dataset.nextStage = String(nextStageObj.number);
       el.resultNextStageBtn.classList.remove('hidden');
     } else {
