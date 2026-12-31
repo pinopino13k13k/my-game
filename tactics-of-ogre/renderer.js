@@ -109,14 +109,29 @@
     }
 
     /**
-     * クライアント座標（マウス・タッチ）を論理座標 (1280×720) へ変換
+     * どんな横画面比率でも16:9論理空間を歪みゼロで中央フィットさせるビューポート情報を計算
+     */
+    getViewport() {
+      const cw = this.canvas.width || LOGICAL_W;
+      const ch = this.canvas.height || LOGICAL_H;
+      const scale = Math.min(cw / LOGICAL_W, ch / LOGICAL_H);
+      const offsetX = (cw - LOGICAL_W * scale) / 2;
+      const offsetY = (ch - LOGICAL_H * scale) / 2;
+      return { cw, ch, scale, offsetX, offsetY };
+    }
+
+    /**
+     * クライアント座標（マウス・タッチ）を論理座標 (1280×720) へ正確に変換
      */
     clientToLogical(clientX, clientY) {
       const rect = this.canvas.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return { x: -1, y: -1 };
+      const vp = this.getViewport();
+      const px = ((clientX - rect.left) / rect.width) * vp.cw;
+      const py = ((clientY - rect.top) / rect.height) * vp.ch;
       return {
-        x: ((clientX - rect.left) / rect.width) * LOGICAL_W,
-        y: ((clientY - rect.top) / rect.height) * LOGICAL_H
+        x: (px - vp.offsetX) / vp.scale,
+        y: (py - vp.offsetY) / vp.scale
       };
     }
 
@@ -653,23 +668,57 @@
       this._updateEffects(dt);
 
       const ctx = this.ctx;
-      const scaleX = this.canvas.width / LOGICAL_W;
-      const scaleY = this.canvas.height / LOGICAL_H;
+      const vp = this.getViewport();
 
-      ctx.save();
-      ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
-
-      // 画面揺れ適用
+      // 画面揺れオフセット（論理ピクセル単位）
+      let shakeX = 0;
+      let shakeY = 0;
       if (this.screenShake > 0.2) {
-        const sx = (Math.random() - 0.5) * this.screenShake * 2;
-        const sy = (Math.random() - 0.5) * this.screenShake * 2;
-        ctx.translate(sx, sy);
+        shakeX = (Math.random() - 0.5) * this.screenShake * 2;
+        shakeY = (Math.random() - 0.5) * this.screenShake * 2;
         this.screenShake *= Math.pow(0.04, dt);
       } else {
         this.screenShake = 0;
       }
 
-      // 1. 背景（夜空＆古城シルエット風の幻想空間）
+      // 1. リアル背景画像だけは画面いっぱいに余白なしでカバー描画
+      const stage = this.stageId || 'grassland';
+      const bgImg = this.bgImages[stage];
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
+        const imgAspect = bgImg.naturalWidth / bgImg.naturalHeight;
+        const canvasAspect = vp.cw / vp.ch;
+        let drawW = vp.cw;
+        let drawH = vp.ch;
+        let ox = 0;
+        let oy = 0;
+        if (imgAspect > canvasAspect) {
+          drawW = vp.ch * imgAspect;
+          ox = (vp.cw - drawW) / 2;
+        } else {
+          drawH = vp.cw / imgAspect;
+          oy = (vp.ch - drawH) / 2;
+        }
+        ctx.drawImage(bgImg, ox + shakeX * vp.scale * 0.5, oy + shakeY * vp.scale * 0.5, drawW, drawH);
+
+        // 周辺ビネット（全面カバー）
+        const vig = ctx.createRadialGradient(vp.cw * 0.5, vp.ch * 0.52, vp.ch * 0.32, vp.cw * 0.5, vp.ch * 0.52, Math.max(vp.cw, vp.ch) * 0.65);
+        vig.addColorStop(0, 'rgba(6, 10, 24, 0.14)');
+        vig.addColorStop(1, 'rgba(4, 7, 18, 0.52)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, vp.cw, vp.ch);
+      } else {
+        ctx.fillStyle = '#070a18';
+        ctx.fillRect(0, 0, vp.cw, vp.ch);
+      }
+      ctx.restore();
+
+      // 2. 16:9論理空間（盤面・ユニット・エフェクト）を歪みゼロで中央フィット描画
+      ctx.save();
+      ctx.setTransform(vp.scale, 0, 0, vp.scale, vp.offsetX + shakeX * vp.scale, vp.offsetY + shakeY * vp.scale);
+
+      // 背景フォールバック・接地影・オーバードライブ・ガイド文字
       this._drawBackground(ctx, engine);
 
       // 2. クォータービュー戦場グリッド描画（奥から手前へ）
@@ -768,37 +817,8 @@
       const stage = this.stageId || 'grassland';
       const bgImg = this.bgImages[stage];
 
-      // リアル背景画像が読み込まれていれば全面に美しく描画（アスペクト比維持カバー）
+      // リアル背景は render() で全面カバー済み。ここでは盤面下の影のみ重ね、未読込時のみフォールバック背景を描画
       if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
-        const imgAspect = bgImg.naturalWidth / bgImg.naturalHeight;
-        const canvasAspect = LOGICAL_W / LOGICAL_H;
-        let drawW = LOGICAL_W;
-        let drawH = LOGICAL_H;
-        let offsetX = 0;
-        let offsetY = 0;
-        if (imgAspect > canvasAspect) {
-          drawW = LOGICAL_H * imgAspect;
-          offsetX = (LOGICAL_W - drawW) / 2;
-        } else {
-          drawH = LOGICAL_W / imgAspect;
-          offsetY = (LOGICAL_H - drawH) / 2;
-        }
-        ctx.drawImage(bgImg, offsetX, offsetY, drawW, drawH);
-
-        // 戦場ボードとユニットの視認性を高める上品なシネマティック暗幕＋周辺ビネット
-        const vignette = ctx.createRadialGradient(
-          LOGICAL_W * 0.5,
-          LOGICAL_H * 0.52,
-          240,
-          LOGICAL_W * 0.5,
-          LOGICAL_H * 0.52,
-          760
-        );
-        vignette.addColorStop(0, 'rgba(6, 10, 24, 0.14)');
-        vignette.addColorStop(1, 'rgba(4, 7, 18, 0.50)');
-        ctx.fillStyle = vignette;
-        ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
-
         // 盤面下の接地感を強める柔らかなドロップシャドウ
         const boardShadow = ctx.createRadialGradient(640, 415, 60, 640, 415, 420);
         boardShadow.addColorStop(0, 'rgba(2, 6, 20, 0.42)');

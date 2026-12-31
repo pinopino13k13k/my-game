@@ -26,25 +26,86 @@
 }
 
 html, body {
-  min-height: 100dvh;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
   background: radial-gradient(circle at 30% 0%, #16214e 0%, #070b1a 60%, #03050d 100%);
   color: var(--text);
   font-family: "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic UI", "Meiryo", sans-serif;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: manipulation;
 }
 
 .hidden {
   display: none !important;
 }
 
-.app-root {
-  max-width: 1520px;
-  margin: 0 auto;
-  padding: calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) calc(10px + env(safe-area-inset-left));
+/* ===== スマホ縦向き時の横画面固定案内オーバーレイ ===== */
+.portrait-lock-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(circle at 50% 35%, #192664 0%, #060a1c 75%, #02040d 100%);
+}
+
+.portrait-lock-card {
+  width: 100%;
+  max-width: 340px;
+  padding: 26px 22px;
+  border-radius: 16px;
+  background: rgba(12, 19, 46, 0.94);
+  border: 2px solid var(--border-gold);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.72);
+  text-align: center;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  align-items: center;
+  gap: 12px;
+}
+
+.rotate-phone-icon {
+  font-size: 3rem;
+  animation: rotatePhoneHint 2.1s ease-in-out infinite;
+}
+
+.portrait-lock-card h2 {
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: #fef08a;
+}
+
+.portrait-lock-card p {
+  font-size: 0.84rem;
+  line-height: 1.6;
+  color: #cbd5e1;
+}
+
+@keyframes rotatePhoneHint {
+  0%, 15% { transform: rotate(0deg); }
+  55%, 80% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+/* ===== 1画面完結メインコンテナ（スクロールなし） ===== */
+.app-root {
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  max-width: 1640px;
+  margin: 0 auto;
+  overflow: hidden;
+  padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 /* ===== ボタン共通 ===== */
@@ -116,25 +177,34 @@ html, body {
   font-size: 0.72rem;
 }
 
-/* ===== 上部HUD ===== */
+/* ===== 上部HUD（常に1行スリム表示） ===== */
 .top-hud {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 8px 12px;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 6px 10px;
   background: var(--bg-panel);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  overflow: hidden;
 }
 
 .hud-left, .hud-center, .hud-right {
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+
+.btn-hud {
+  padding: 5px 10px;
+  font-size: 0.78rem;
+  white-space: nowrap;
 }
 
 .brand {
@@ -400,29 +470,36 @@ html, body {
   animation: pulseGlow 1s infinite alternate;
 }
 
-/* ===== メインレイアウト ===== */
+/* ===== メインレイアウト（1画面固定・2カラム） ===== */
 .main-layout {
+  flex: 1 1 auto;
+  min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 360px;
-  gap: 10px;
-  align-items: start;
+  grid-template-columns: minmax(0, 1fr) 332px;
+  gap: 8px;
+  align-items: stretch;
+  overflow: hidden;
 }
 
 .stage-column {
+  min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  overflow: hidden;
 }
 
-/* 16:9 戦場フレーム */
+/* 残り高さへ自動フィットする戦場フレーム（スクロール防止＆歪みゼロ描画） */
 .canvas-frame {
   position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
-  aspect-ratio: 16 / 9;
-  border-radius: 14px;
+  border-radius: 12px;
   overflow: hidden;
   border: 2px solid rgba(148, 180, 240, 0.38);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
   background: #070a18;
 }
 
@@ -569,15 +646,16 @@ html, body {
   color: #f1f5f9;
 }
 
-/* ===== タロットカードバー ===== */
+/* ===== タロットカードバー（下部スリム固定） ===== */
 .tarot-bar {
+  flex: 0 0 auto;
   display: grid;
-  grid-template-columns: 205px minmax(0, 1fr);
-  gap: 8px;
-  padding: 10px 12px;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 6px;
+  padding: 7px 10px;
   background: var(--bg-panel);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: 10px;
 }
 
 .mana-panel {
@@ -697,18 +775,87 @@ html, body {
   color: #cbd5e1;
 }
 
-/* ===== 右側サイドパネル ===== */
+/* ===== 右側タブ式サイドパネル（メイン画面をスクロールさせない構造） ===== */
 .side-panel {
+  min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.side-tabs {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.side-tab-btn {
+  padding: 6px 4px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgba(10, 17, 42, 0.9);
+  color: #cbd5e1;
+  font-size: 0.74rem;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.side-tab-btn.active {
+  background: linear-gradient(180deg, rgba(37, 99, 235, 0.55) 0%, rgba(23, 37, 84, 0.95) 100%);
+  border-color: var(--gold);
+  color: #fef08a;
+}
+
+.side-tab-viewport {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.side-tab-pane {
+  display: none;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding-right: 2px;
+}
+
+.side-tab-pane.active {
+  display: flex;
 }
 
 .panel-card {
   background: var(--bg-panel);
   border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 10px 12px;
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.compact-tactic-card {
+  flex: 0 0 auto;
+}
+
+.inspector-card {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.log-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .panel-title-row {
@@ -986,7 +1133,8 @@ html, body {
 /* 戦況ログ */
 .battle-log {
   list-style: none;
-  max-height: 148px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -1480,30 +1628,208 @@ html, body {
   to { transform: translateX(110%); }
 }
 
-/* ===== レスポンシブ（タブレット・スマホ対応） ===== */
-@media (max-width: 1080px) {
+/* ===== スマホ縦向き：横画面固定案内を表示 ===== */
+@media (orientation: portrait) and (max-width: 900px) {
+  .portrait-lock-overlay {
+    display: flex;
+  }
+}
+
+/* ===== スマホ・小型タブレット横画面向けの超コンパクト1画面最適化 ===== */
+@media (max-height: 540px), (max-width: 1020px) {
+  .app-root {
+    padding: calc(4px + env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) calc(6px + env(safe-area-inset-left));
+    gap: 4px;
+  }
+
+  .top-hud {
+    padding: 4px 7px;
+    gap: 4px;
+    border-radius: 8px;
+  }
+
+  .brand-title {
+    font-size: 0.82rem;
+    letter-spacing: 0.03em;
+  }
+
+  .stage-pill, .phase-pill {
+    font-size: 0.62rem;
+    padding: 2px 6px;
+  }
+
+  .formation-chip {
+    padding: 3px 6px;
+    font-size: 0.66rem;
+    gap: 4px;
+  }
+
+  .chip-label, .enemy-mana-mini {
+    display: none;
+  }
+
+  .cost-pill {
+    font-size: 0.64rem;
+    padding: 1px 5px;
+  }
+
+  .timer-box {
+    padding: 2px 6px;
+  }
+
+  .timer-val {
+    font-size: 0.76rem;
+  }
+
+  .btn-hud, .btn-sm {
+    padding: 4px 6px;
+    font-size: 0.68rem;
+  }
+
+  .btn-hud-music {
+    padding: 4px 5px;
+    font-size: 0.64rem;
+  }
+
+  .btn-accent {
+    min-width: 38px;
+  }
+
   .main-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) 252px;
+    gap: 5px;
   }
+
+  .stage-column {
+    gap: 4px;
+  }
+
+  .canvas-frame {
+    border-radius: 9px;
+  }
+
   .tarot-bar {
-    grid-template-columns: 1fr;
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 5px;
+    padding: 5px 6px;
+    border-radius: 8px;
   }
+
   .mana-panel {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-    padding-right: 0;
-    padding-bottom: 8px;
+    gap: 3px;
+    padding-right: 6px;
   }
+
+  .mana-header {
+    font-size: 0.66rem;
+  }
+
+  .mana-track {
+    height: 8px;
+  }
+
+  .mana-rate {
+    font-size: 0.6rem;
+  }
+
   .tarot-cards {
+    gap: 4px;
+  }
+
+  .tarot-card-btn {
+    padding: 4px 6px;
+    gap: 1px;
+    border-radius: 7px;
+  }
+
+  .tarot-name {
+    font-size: 0.64rem;
+  }
+
+  .tarot-cost {
+    font-size: 0.6rem;
+    padding: 0 4px;
+  }
+
+  .tarot-jp {
+    font-size: 0.64rem;
+  }
+
+  .tarot-desc {
+    display: none;
+  }
+
+  .side-tab-btn {
+    padding: 4px 3px;
+    font-size: 0.66rem;
+  }
+
+  .panel-card {
+    padding: 6px 7px;
+    border-radius: 8px;
+  }
+
+  .panel-title-row {
+    margin-bottom: 5px;
+  }
+
+  .panel-title-row h3 {
+    font-size: 0.74rem;
+  }
+
+  .tactic-btn {
+    padding: 4px 3px;
+    font-size: 0.66rem;
+  }
+
+  .unit-portrait {
+    width: 42px;
+    height: 42px;
+  }
+
+  .unit-name-lg {
+    font-size: 0.82rem;
+  }
+
+  .unit-sub-meta, .panel-hint {
+    font-size: 0.64rem;
+  }
+
+  .stat-pill strong {
+    font-size: 0.72rem;
+  }
+
+  .stage-card-btn {
+    padding: 4px 5px;
+  }
+
+  .stage-card-top {
+    font-size: 0.64rem;
+  }
+
+  .stage-card-meta, .stage-card-diff {
+    font-size: 0.6rem;
+  }
+
+  .cutin-title {
+    font-size: 1.2rem;
+  }
+
+  .cutin-icon {
+    font-size: 1.8rem;
+  }
+
+  .summary-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 600px) {
-  .summary-kpis {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+/* 極小横幅のスマホ（SE横など）ではブランドタイトルを省略して操作領域を確保 */
+@media (max-width: 740px) and (orientation: landscape) {
+  .brand-title {
+    display: none;
   }
-  .tarot-cards {
-    grid-template-columns: 1fr;
+  .main-layout {
+    grid-template-columns: minmax(0, 1fr) 232px;
   }
 }

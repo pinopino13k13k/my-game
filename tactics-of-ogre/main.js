@@ -22,6 +22,7 @@
   const el = {
     stagePill: document.getElementById('stagePill'),
     phasePill: document.getElementById('phasePill'),
+    sideTabs: document.getElementById('sideTabs'),
     campaignStageGrid: document.getElementById('campaignStageGrid'),
     campaignStageInfo: document.getElementById('campaignStageInfo'),
     resetProgressBtn: document.getElementById('resetProgressBtn'),
@@ -170,7 +171,56 @@
   // 初期UI構築（作戦・プリセット・タロットカード）
   // -----------------------------------------------------------------
 
+  let activeSideTab = 'inspector';
+
+  // 右側3タブ（編成・作戦 / ステージ / ログ）の切替
+  function switchSideTab(tabName) {
+    activeSideTab = tabName;
+    if (el.sideTabs) {
+      el.sideTabs.querySelectorAll('[data-side-tab]').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.sideTab === tabName);
+      });
+    }
+    document.querySelectorAll('[data-side-pane]').forEach((pane) => {
+      pane.classList.toggle('active', pane.dataset.sidePane === tabName);
+    });
+  }
+
+  // 対応ブラウザ（Android Chrome 等）では初回操作時に横画面ロックを試行する
+  function tryLockLandscape() {
+    try {
+      if (screen.orientation && typeof screen.orientation.lock === 'function') {
+        screen.orientation.lock('landscape').catch(() => {});
+      }
+    } catch {}
+  }
+
   function buildStaticControls() {
+    if (el.sideTabs) {
+      el.sideTabs.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-side-tab]');
+        if (!btn) return;
+        sound.playUiClick();
+        switchSideTab(btn.dataset.sideTab);
+      });
+    }
+
+    // 初回タップで横画面ロック（対応端末のみ）とオーディオ解放を試行
+    window.addEventListener(
+      'pointerdown',
+      () => {
+        sound.unlock();
+        tryLockLandscape();
+      },
+      { once: true }
+    );
+
+    // 画面回転・リサイズ時にCanvasを即フィットさせる
+    window.addEventListener('resize', () => renderer.resize());
+    window.addEventListener('orientationchange', () => {
+      setTimeout(() => renderer.resize(), 150);
+    });
+
     // 作戦ボタン5種
     el.tacticButtons.innerHTML = D.TACTICS.map(
       (t) =>
@@ -795,9 +845,10 @@
       }
     }
 
-    // 5. 通常クリック → クリックしたキャラ／空きマスを素直に選択！
+    // 5. 通常クリック → クリックしたキャラ／空きマスを素直に選択し、詳細タブを表示！
     selectedTile = hit;
     moveMode = false;
+    switchSideTab('inspector');
     syncInspector();
   });
 

@@ -4,7 +4,7 @@
  * 保存しておいたファイルからゲームを起動できるようにします。
  * ===================================================================== */
 
-const CACHE_NAME = 'my-game-arcade-v24';
+const CACHE_NAME = 'my-game-arcade-v26';
 
 // アプリ起動時にあらかじめ保存しておくファイルの一覧
 const APP_FILES = [
@@ -20,6 +20,7 @@ const APP_FILES = [
   './beat-gravity/audio.js',
   './beat-gravity/score.js',
   './tactics-of-ogre/index.html',
+  './tactics-of-ogre/manifest.webmanifest',
   './tactics-of-ogre/style.css',
   './tactics-of-ogre/data.js',
   './tactics-of-ogre/audio.js',
