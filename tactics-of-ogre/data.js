@@ -22,7 +22,7 @@
     CHAIN_MAX: 6,
     OVERTIME_START: 45.0, // 45秒経過でオーバードライブ発動
     ENEMY_TAROT_TELEGRAPH: 1.5, // 敵タロット発動前の予兆秒数
-    SPEED_CYCLE: [0.5, 1, 1.5, 2]
+    SPEED_CYCLE: [0.25, 0.5, 1, 1.5, 2]
   };
 
   // 列の名前（日本語表記）

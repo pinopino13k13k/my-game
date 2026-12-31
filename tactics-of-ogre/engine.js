@@ -83,7 +83,7 @@
   class BattleEngine {
     constructor() {
       this.phase = 'prep'; // 'prep' | 'battle' | 'pause' | 'result'
-      this.battleSpeed = 0.5;
+      this.battleSpeed = 0.25;
       this.simTime = 0;
       this.overtimeActive = false;
 

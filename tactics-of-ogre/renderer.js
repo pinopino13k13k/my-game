@@ -1781,71 +1781,75 @@
       }
       ctx.restore();
 
-      // 4. ユニット上部の大型アイコンバッジ＆HP/ATBバー（画面上端で絶対切れないようクランプ）
-      const barW = 98;
+      // 4. ユニット上部のアイコン表示（枠なし・アイコンのみ）＆細い体力ゲージ・WTバー
+      const barW = 78;
       const barX = base.x - barW / 2;
-      const barY = Math.max(44, base.y - charH - 10);
+      const barY = Math.max(36, base.y - charH - 8);
 
-      // 属性アイコン ＋ ジョブアイコン（文字なし・大型でスマホでも一目で判別）
-      const badgeW = 78;
-      const badgeH = 32;
-      const badgeX = base.x - badgeW / 2;
-      const badgeY = Math.max(6, barY - badgeH - 4);
-      ctx.fillStyle = isAlly ? 'rgba(8, 22, 54, 0.90)' : 'rgba(62, 10, 28, 0.92)';
-      ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
-      ctx.strokeStyle = isAlly ? 'rgba(56, 189, 248, 0.85)' : 'rgba(251, 113, 133, 0.90)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(badgeX, badgeY, badgeW, badgeH);
-      ctx.font = '700 23px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+      // 属性アイコン ＋ 職業アイコンのみ（背景ボックスなしのすっきり表示＋視認用シャドウ）
+      const iconY = Math.max(24, barY - 6);
+      ctx.save();
+      ctx.font = '700 24px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
       ctx.textAlign = 'center';
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.92)';
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetX = 0;
+      ctx.shadowOffsetY = 2;
       ctx.fillStyle = '#ffffff';
-      ctx.fillText(`${elem.icon} ${role.jobIcon || ''}`, base.x, badgeY + 24);
+      ctx.fillText(`${elem.icon}${role.jobIcon || ''}`, base.x, iconY);
+      ctx.restore();
 
-      // HPバー背景（スマホでもはっきり見える太さ）
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(barX, barY, barW, 13);
+      // 体力（HP）ゲージ（シャープな細身デザイン・陣営カラー極細枠）
+      const hpH = 6;
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+      ctx.fillRect(barX, barY, barW, hpH);
       const hpRatio = Math.max(0, Math.min(1, unit.hp / unit.maxHp));
       ctx.fillStyle = hpRatio > 0.5 ? '#22c55e' : hpRatio > 0.25 ? '#eab308' : '#ef4444';
-      ctx.fillRect(barX + 1.5, barY + 1.5, (barW - 3) * hpRatio, 10);
+      ctx.fillRect(barX + 1, barY + 1, (barW - 2) * hpRatio, hpH - 2);
+      ctx.strokeStyle = isAlly ? 'rgba(56, 189, 248, 0.65)' : 'rgba(251, 113, 133, 0.78)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(barX, barY, barW, hpH);
 
-      // バリア（シールド）がある場合はシアン色の重なりバー
+      // バリア（シールド）がある場合はシアン色の極細重ね線
       if (unit.shield > 0) {
         const shieldRatio = Math.min(1, unit.shield / 120);
         ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(barX + 1.5, barY + 1.5, (barW - 3) * shieldRatio, 5);
+        ctx.fillRect(barX + 1, barY + 1, (barW - 2) * shieldRatio, 2);
       }
 
-      // ATBバー（行動ゲージ）
-      ctx.fillStyle = '#0f172a';
-      ctx.fillRect(barX, barY + 14, barW, 7);
+      // WT（ATB行動）バー（さらに細いシャープなゲージ）
+      const wtY = barY + hpH + 1.5;
+      const wtH = 3.5;
+      ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+      ctx.fillRect(barX, wtY, barW, wtH);
       const atbRatio = Math.max(0, Math.min(1, unit.atb / 100));
       ctx.fillStyle = unit.stunTimer > 0 ? '#94a3b8' : '#facc15';
-      ctx.fillRect(barX + 1.5, barY + 15.5, (barW - 3) * atbRatio, 4);
+      ctx.fillRect(barX + 0.75, wtY + 0.75, (barW - 1.5) * atbRatio, wtH - 1.5);
 
-      // 状態異常アイコン一覧を右上に大きく並べる
+      // 状態異常アイコン一覧を右上に並べる
       const statusKeys = Object.keys(unit.statuses);
       if (statusKeys.length > 0) {
-        ctx.font = '24px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+        ctx.font = '22px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
         statusKeys.slice(0, 3).forEach((sid, idx) => {
           const info = D.AILMENTS[sid];
           if (info) {
-            ctx.fillText(info.icon, barX + barW + 18 + idx * 25, barY + 13);
+            ctx.fillText(info.icon, barX + barW + 16 + idx * 24, barY + 8);
           }
         });
       }
 
-      // バフアイコン（剣/盾/羽）を左上に大きく表示
+      // バフアイコン（剣/盾/羽）を左上に表示
       let buffIcons = '';
       if (unit.buffs.atkUp > 0) buffIcons += '⚔';
       if (unit.buffs.defUp > 0) buffIcons += '🛡';
       if (unit.buffs.spdUp > 0 || unit.buffs.evadeUp > 0) buffIcons += '💨';
       if (buffIcons) {
-        ctx.font = '22px sans-serif';
+        ctx.font = '20px sans-serif';
         ctx.fillStyle = '#7dd3fc';
-        ctx.fillText(buffIcons, barX - 22, barY + 13);
+        ctx.fillText(buffIcons, barX - 20, barY + 8);
       }
 
-      // 選択中のキャラには頭上に大きくわかりやすいマーカーを表示（画面上端で切れないようクランプ）
+      // 選択中のキャラには頭上にわかりやすくマーカーを表示（画面上端で切れないようクランプ）
       const isUnitSelected =
         this.selectedTile &&
         this.selectedTile.team === unit.team &&
@@ -1853,7 +1857,7 @@
         this.selectedTile.row === unit.row;
       if (isUnitSelected) {
         const bounce = Math.sin(this.clock * 7) * 4;
-        const tagY = Math.max(30, badgeY - 10 + bounce);
+        const tagY = Math.max(30, iconY - 26 + bounce);
         const isMove = this.moveMode && engine.phase === 'prep' && unit.team === 'ally';
         const tagText = isMove ? '🔀 移動先' : '▼ 選択中';
         ctx.font = '900 22px "Segoe UI", "Hiragino Kaku Gothic ProN", sans-serif';
