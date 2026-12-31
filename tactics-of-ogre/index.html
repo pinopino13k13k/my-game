@@ -60,68 +60,77 @@
       </div>
     </header>
 
-    <!-- ===== メイン領域：左に戦場＋タロット、右にタブ式パネル（100dvh完結） ===== -->
-    <div class="main-layout">
-      <section class="stage-column">
-        <!-- 自動フィット戦場Canvas -->
-        <div class="canvas-frame">
-          <canvas id="battleCanvas"></canvas>
+    <!-- ===== メイン領域：展開時は下タロット＋右パネル／折りたたみ時は左縦タロット＋戦場最大化 ===== -->
+    <div class="main-layout" id="mainLayout">
+      <!-- 自動フィット戦場Canvas（折りたたみ時は縦横いっぱいに拡大最大化） -->
+      <div class="canvas-frame">
+        <canvas id="battleCanvas"></canvas>
 
-          <!-- 敵タロット発動予兆バナー（1.5秒前警告） -->
-          <div class="warning-banner hidden" id="enemyWarningBanner">
-            <span class="warning-icon">⚠️</span>
-            <span id="enemyWarningText">敵アルカナ発動予兆！</span>
+        <!-- 敵タロット発動予兆バナー（1.5秒前警告） -->
+        <div class="warning-banner hidden" id="enemyWarningBanner">
+          <span class="warning-icon">⚠️</span>
+          <span id="enemyWarningText">敵アルカナ発動予兆！</span>
+        </div>
+
+        <!-- チェイン表示バッジ -->
+        <div class="chain-badge hidden" id="allyChainBadge">
+          <span class="chain-num" id="allyChainNum">2</span>
+          <div class="chain-meta">
+            <span>CHAIN</span>
+            <strong id="allyChainMult">×1.10</strong>
           </div>
+        </div>
 
-          <!-- チェイン表示バッジ -->
-          <div class="chain-badge hidden" id="allyChainBadge">
-            <span class="chain-num" id="allyChainNum">2</span>
-            <div class="chain-meta">
-              <span>CHAIN</span>
-              <strong id="allyChainMult">×1.10</strong>
-            </div>
-          </div>
-
-          <!-- タロット発動カットイン演出 -->
-          <div class="tarot-cutin hidden" id="tarotCutin">
-            <div class="tarot-cutin-inner" id="tarotCutinInner">
-              <span class="cutin-team" id="cutinTeam">ALLY ARCANA</span>
-              <div class="cutin-main">
-                <span class="cutin-icon" id="cutinIcon">☀️</span>
-                <div>
-                  <div class="cutin-title" id="cutinTitle">THE SUN</div>
-                  <div class="cutin-sub" id="cutinSub">太陽の審判</div>
-                </div>
+        <!-- タロット発動カットイン演出 -->
+        <div class="tarot-cutin hidden" id="tarotCutin">
+          <div class="tarot-cutin-inner" id="tarotCutinInner">
+            <span class="cutin-team" id="cutinTeam">ALLY ARCANA</span>
+            <div class="cutin-main">
+              <span class="cutin-icon" id="cutinIcon">☀️</span>
+              <div>
+                <div class="cutin-title" id="cutinTitle">THE SUN</div>
+                <div class="cutin-sub" id="cutinSub">太陽の審判</div>
               </div>
             </div>
           </div>
         </div>
+      </div>
 
-        <!-- 下部：タロットカードバー＆マナゲージ -->
-        <section class="tarot-bar" aria-label="タロットアルカナ">
-          <div class="mana-panel">
-            <div class="mana-header">
-              <span class="mana-title">🔮 MANA</span>
-              <span class="mana-num" id="manaValue">0.0 / 10.0</span>
-            </div>
-            <div class="mana-track">
-              <div class="mana-fill" id="manaFill" style="width: 0%"></div>
-            </div>
-            <div class="mana-rate" id="manaRateText">+0.50 / 秒</div>
+      <!-- タロットカードバー（展開時は戦場の下に横配置／折りたたみ時は左端に縦配置） -->
+      <section class="tarot-bar" id="tarotBar" aria-label="タロットアルカナ">
+        <div class="mana-panel">
+          <div class="mana-header">
+            <span class="mana-title">🔮 MANA</span>
+            <span class="mana-num" id="manaValue">0.0 / 10.0</span>
           </div>
-          <div class="tarot-cards" id="tarotCards"></div>
-        </section>
+          <div class="mana-track">
+            <div class="mana-fill" id="manaFill" style="width: 0%"></div>
+          </div>
+          <div class="mana-rate" id="manaRateText">+0.50 / 秒</div>
+        </div>
+        <div class="tarot-cards" id="tarotCards"></div>
       </section>
 
-      <!-- 右側タブ式サイドパネル（パネル内で完結し、メイン画面はスクロールしない） -->
-      <aside class="side-panel">
-        <nav class="side-tabs" id="sideTabs" aria-label="操作タブ">
-          <button type="button" class="side-tab-btn active" data-side-tab="inspector">🔍 編成・作戦</button>
-          <button type="button" class="side-tab-btn" data-side-tab="stage">🗺️ ステージ</button>
-          <button type="button" class="side-tab-btn" data-side-tab="log">📜 ログ</button>
-        </nav>
+      <!-- 右側タブ式サイドパネル（タップで折りたたみ／展開可能） -->
+      <aside class="side-panel" id="sidePanel">
+        <!-- 折りたたみ時に右端へ表示される展開ハンドル -->
+        <button type="button" class="side-expand-handle" id="expandPanelBtn" title="編成・ステージパネルを開く">
+          <span class="handle-arrow">◀</span>
+          <span class="handle-label">編成・メニュー</span>
+        </button>
 
-        <div class="side-tab-viewport">
+        <!-- 展開中のタブバー＋たたむボタン -->
+        <div class="side-panel-inner">
+          <div class="side-header-row">
+            <nav class="side-tabs" id="sideTabs" aria-label="操作タブ">
+              <button type="button" class="side-tab-btn active" data-side-tab="inspector">🔍 編成</button>
+              <button type="button" class="side-tab-btn" data-side-tab="stage">🗺️ ステージ</button>
+              <button type="button" class="side-tab-btn" data-side-tab="log">📜 ログ</button>
+            </nav>
+            <button type="button" class="side-collapse-btn" id="collapsePanelBtn" title="右パネルをたたんで戦場を最大化">▶</button>
+          </div>
+
+          <div class="side-tab-viewport">
           <!-- タブ1：詳細インスペクタ ＆ 作戦指示 -->
           <div class="side-tab-pane active" data-side-pane="inspector">
             <div class="panel-card compact-tactic-card">
@@ -188,6 +197,7 @@
             </div>
           </div>
         </div>
+        </div><!-- /.side-panel-inner -->
       </aside>
     </div>
   </div>

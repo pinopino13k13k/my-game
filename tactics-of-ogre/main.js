@@ -22,6 +22,9 @@
   const el = {
     stagePill: document.getElementById('stagePill'),
     phasePill: document.getElementById('phasePill'),
+    mainLayout: document.getElementById('mainLayout'),
+    collapsePanelBtn: document.getElementById('collapsePanelBtn'),
+    expandPanelBtn: document.getElementById('expandPanelBtn'),
     sideTabs: document.getElementById('sideTabs'),
     campaignStageGrid: document.getElementById('campaignStageGrid'),
     campaignStageInfo: document.getElementById('campaignStageInfo'),
@@ -172,6 +175,18 @@
   // -----------------------------------------------------------------
 
   let activeSideTab = 'inspector';
+  let sidePanelCollapsed = false;
+
+  // 右側パネルの折りたたみ／展開（折りたたみ時は左端に縦タロット＆戦場最大化）
+  function setSidePanelCollapsed(collapsed) {
+    sidePanelCollapsed = Boolean(collapsed);
+    if (el.mainLayout) {
+      el.mainLayout.classList.toggle('panel-collapsed', sidePanelCollapsed);
+    }
+    // レイアウト変更直後にCanvasの描画解像度とフィットサイズを即再計算
+    renderer.resize();
+    requestAnimationFrame(() => renderer.resize());
+  }
 
   // 右側3タブ（編成・作戦 / ステージ / ログ）の切替
   function switchSideTab(tabName) {
@@ -196,6 +211,18 @@
   }
 
   function buildStaticControls() {
+    if (el.collapsePanelBtn) {
+      el.collapsePanelBtn.addEventListener('click', () => {
+        sound.playUiClick();
+        setSidePanelCollapsed(true);
+      });
+    }
+    if (el.expandPanelBtn) {
+      el.expandPanelBtn.addEventListener('click', () => {
+        sound.playUiClick();
+        setSidePanelCollapsed(false);
+      });
+    }
     if (el.sideTabs) {
       el.sideTabs.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-side-tab]');
