@@ -94,14 +94,25 @@
     }
 
     /**
-     * 高DPI対応リサイズ（内部解像度をdevicePixelRatioに合わせてスケーリング）
+     * 現在スマホ縦持ちの「強制90度横画面モード」かどうかを判定する
+     */
+    isForcedRotated() {
+      const stage = document.getElementById('landscapeStage');
+      if (!stage) return false;
+      const tf = window.getComputedStyle(stage).transform;
+      return Boolean(tf && tf !== 'none');
+    }
+
+    /**
+     * 高DPI対応リサイズ（CSS回転の影響を受けない clientWidth/clientHeight を基準にする）
      */
     resize() {
-      const rect = this.canvas.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) return;
+      const cssW = this.canvas.clientWidth;
+      const cssH = this.canvas.clientHeight;
+      if (cssW <= 0 || cssH <= 0) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const targetW = Math.round(rect.width * dpr);
-      const targetH = Math.round(rect.height * dpr);
+      const targetW = Math.round(cssW * dpr);
+      const targetH = Math.round(cssH * dpr);
       if (this.canvas.width !== targetW || this.canvas.height !== targetH) {
         this.canvas.width = targetW;
         this.canvas.height = targetH;
@@ -122,13 +133,21 @@
 
     /**
      * クライアント座標（マウス・タッチ）を論理座標 (1280×720) へ正確に変換
+     * 強制90度回転モード時は時計回り90度の逆変換（u = ry, v = 1 - rx）を自動適用
      */
     clientToLogical(clientX, clientY) {
       const rect = this.canvas.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return { x: -1, y: -1 };
+      const rx = (clientX - rect.left) / rect.width;
+      const ry = (clientY - rect.top) / rect.height;
+
+      const rotated = this.isForcedRotated();
+      const u = rotated ? ry : rx;
+      const v = rotated ? 1 - rx : ry;
+
       const vp = this.getViewport();
-      const px = ((clientX - rect.left) / rect.width) * vp.cw;
-      const py = ((clientY - rect.top) / rect.height) * vp.ch;
+      const px = u * vp.cw;
+      const py = v * vp.ch;
       return {
         x: (px - vp.offsetX) / vp.scale,
         y: (py - vp.offsetY) / vp.scale

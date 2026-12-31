@@ -15,19 +15,8 @@
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <!-- ===== スマホ縦向き時の横画面固定案内オーバーレイ ===== -->
-  <div class="portrait-lock-overlay" id="portraitOverlay" aria-live="polite">
-    <div class="portrait-lock-card">
-      <div class="rotate-phone-icon" aria-hidden="true">📱</div>
-      <h2>横画面にして遊んでください</h2>
-      <p>
-        <strong>TACTICS OF OGRE</strong> は横画面（ランドスケープ）専用です。<br />
-        スマートフォンの画面回転ロックを解除して、横向きにするとすぐプレイできます。
-      </p>
-      <a class="btn btn-secondary btn-sm" href="../index.html">← ゲーム一覧へ戻る</a>
-    </div>
-  </div>
-
+  <!-- ===== 強制横画面ステージ（スマホ縦持ちロックのままでも自動で横画面全画面展開） ===== -->
+  <div class="landscape-stage" id="landscapeStage">
   <!-- ===== 1画面完結（スクロールなし）メインゲーム領域 ===== -->
   <div class="app-root">
     <!-- ===== 上部ステータス＆操作バー（常に1行スリム表示） ===== -->
@@ -237,6 +226,7 @@
 
   <!-- トースト通知 -->
   <div class="toast hidden" id="toastMsg"></div>
+  </div><!-- /.landscape-stage -->
 
   <!-- ビルド不要で file:// でもローカルサーバーでもそのまま動く順番読み込み -->
   <script src="./data.js"></script>
