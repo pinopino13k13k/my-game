@@ -86,9 +86,6 @@
       this.simTime = 0;
       this.overtimeActive = false;
 
-      // コスト上限（全面クリア・リスタート後の15pt戻り等）を超えていれば自動で上限内に収める
-      this._enforceAllyCostLimit();
-
       this.units = [];
       // prep 時の編成を保存し、リセット・再戦時に完全復元できるようにする
       this.prepAllySpec = [];
@@ -235,6 +232,7 @@
      * リセット後などで自軍コストが上限（基本15pt等）を超えている場合に自動で上限内へ収める
      */
     _enforceAllyCostLimit() {
+      if (!Array.isArray(this.prepAllySpec) || this.prepAllySpec.length === 0) return false;
       const maxCost = this.getMaxAllyCost();
       const calcSpecCost = (list) =>
         list.reduce((sum, item) => {
