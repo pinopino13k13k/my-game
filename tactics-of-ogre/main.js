@@ -570,7 +570,7 @@
       // 固有属性＆相性・耐性ボックス（全ユニット表示）
       const elemTraitBox = `
         <div class="fixed-elem-box" style="border-color:${elem.color}66;">
-          <strong style="color:${elem.color};">🔒 ${team === 'ally' ? '役割固定属性' : '属性'}：${elem.icon} ${elem.name}属性</strong>
+          <strong style="color:${elem.color};">🔒 役割固定属性（${team === 'ally' ? '自軍' : '敵軍'}）：${elem.icon} ${elem.name}属性</strong>
           <div class="panel-hint" style="color:#e2e8f0; margin-top:2px;">${elem.trait || ''}</div>
         </div>
       `;
@@ -1291,10 +1291,10 @@
           <text x="316" y="59" text-anchor="middle" fill="#fef9c3" font-size="9.5" font-weight="900">光・聖/僧</text>
           <text x="316" y="14" text-anchor="middle" fill="#fde68a" font-size="9.5" font-weight="800">🛡️ 守護特化</text>
 
-          <!-- ノード：闇 -->
+          <!-- ノード：闇（敵：聖騎士・僧侶） -->
           <circle cx="316" cy="152" r="27" fill="rgba(192,132,252,0.25)" stroke="#c084fc" stroke-width="2.8" />
           <text x="316" y="149" text-anchor="middle" font-size="15">🌑</text>
-          <text x="316" y="165" text-anchor="middle" fill="#f3e8ff" font-size="10.5" font-weight="900">闇属性</text>
+          <text x="316" y="165" text-anchor="middle" fill="#f3e8ff" font-size="9.5" font-weight="900">闇・敵聖/僧</text>
           <text x="316" y="194" text-anchor="middle" fill="#e9d5ff" font-size="9.5" font-weight="800">⚔️ 攻撃特化(対光以外+20%)</text>
         </svg>
       `;
@@ -1313,8 +1313,8 @@
             <strong class="section-heading">✦ 6属性相性チャート（役割固定属性・じゃんけん相性）</strong>
             ${elemChartSvg}
             <div class="panel-hint" style="line-height:1.5; color:#cbd5e1;">
-              ・<strong style="color:#fde68a;">✨ 光（聖騎士・僧侶）</strong>：闇を含む全属性から不利とみなされ、<strong>被ダメ -20%</strong> ＆ <strong>全状態異常に高耐性</strong>。<br>
-              ・<strong style="color:#e9d5ff;">🌑 闇</strong>：光を除く全属性を有利とみなし、<strong>攻撃 +20%</strong> ＆ <strong>状態異常付与率UP</strong>。<br>
+              ・<strong style="color:#fde68a;">✨ 光（味方：聖騎士・僧侶）</strong>：闇を含む全属性から不利とみなされ、<strong>被ダメ -20%</strong> ＆ <strong>全状態異常に高耐性</strong>。<br>
+              ・<strong style="color:#e9d5ff;">🌑 闇（敵：聖騎士・僧侶）</strong>：味方が光属性のロールは敵では闇属性に固定！光を除く全属性を有利とみなし、<strong>攻撃 +20%</strong> ＆ <strong>状態異常付与率UP</strong>。<br>
               ・<strong>状態異常耐性</strong>：不利属性からの異常は付与率 <strong>-35%</strong>（<code>RESIST</code>発動＆短縮）、同属性異常は <strong>-50%</strong>、有利属性からは <strong>+25%</strong> 延長！
             </div>
           </div>
@@ -1340,16 +1340,22 @@
     } else if (activeCodexTab === 'skills') {
       const roleCards = D.ROLE_ORDER.map((rid) => {
         const r = D.ROLES[rid];
-        const eInfo = D.ELEMENTS[r.defaultElem];
+        const allyElem = D.ELEMENTS[D.getRoleElement(rid, 'ally')];
+        const enemyElem = D.ELEMENTS[D.getRoleElement(rid, 'enemy')];
+        const elemBadgeText =
+          allyElem.id === enemyElem.id
+            ? `${allyElem.icon}${allyElem.name}（両軍共通）`
+            : `味方:${allyElem.icon}${allyElem.name} ／ 敵:${enemyElem.icon}${enemyElem.name}`;
         return `
           <div class="codex-card">
             <div style="display:flex; align-items:center; gap:10px;">
               <img class="codex-portrait" src="${r.sprite}" alt="${r.name}" />
               <div style="flex:1; min-width:0;">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
-                  <strong style="font-size:0.95rem;">${eInfo.icon} ${r.name}（コスト${r.cost}）</strong>
+                  <strong style="font-size:0.95rem;">${allyElem.icon} ${r.name}（コスト${r.cost}）</strong>
                   <span class="unit-count-badge">${r.raceGender || ''}</span>
                 </div>
+                <div class="panel-hint" style="margin-top:2px; color:#e2e8f0;">固定属性：${elemBadgeText}</div>
                 <div class="panel-hint" style="margin-top:2px;">HP${r.hp} / ATK${r.atk} / DEF${r.def} / SPD${r.spd}</div>
                 <div style="font-size:0.73rem; color:#94a3b8; margin-top:2px;">${r.roleNote}</div>
               </div>

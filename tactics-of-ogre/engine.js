@@ -20,13 +20,8 @@
    */
   function createUnit(team, roleId, elemId, col, row, level = 1, statScale = null) {
     const role = D.ROLES[roleId];
-    // 自軍キャラクターは役割ごとの固有属性に固定する
-    const elem =
-      team === 'ally'
-        ? role.defaultElem
-        : elemId && D.ELEMENTS[elemId]
-        ? elemId
-        : role.defaultElem;
+    // 自軍・敵軍ともにロールごとの固有属性に固定（味方が光属性のロールは敵は闇属性）
+    const elem = D.getRoleElement(roleId, team);
     const id = `${team}_${unitIdCounter++}`;
     const hpMult = statScale && statScale.hp ? statScale.hp : 1;
     const atkMult = statScale && statScale.atk ? statScale.atk : 1;
@@ -189,7 +184,10 @@
       this.enemyTarotBaseCooldown = 5.0;
       this.enemyPresetId = preset.id;
       this.enemyTactic = preset.tactic || 'balanced';
-      this.prepEnemySpec = preset.units.map((u) => ({ ...u }));
+      this.prepEnemySpec = preset.units.map((u) => ({
+        ...u,
+        elem: D.getRoleElement(u.role, 'enemy')
+      }));
       this.resetToPrep();
     }
 
@@ -204,7 +202,10 @@
       this.enemyTarotBaseCooldown = st.tarotCooldown || 5.0;
       this.enemyPresetId = 'campaign';
       this.enemyTactic = st.tactic || 'balanced';
-      this.prepEnemySpec = st.units.map((u) => ({ ...u }));
+      this.prepEnemySpec = st.units.map((u) => ({
+        ...u,
+        elem: D.getRoleElement(u.role, 'enemy')
+      }));
       this.resetToPrep();
       return st;
     }

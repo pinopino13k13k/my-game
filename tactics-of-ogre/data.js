@@ -750,7 +750,7 @@
     }
   ];
 
-  // 敵軍プリセット（すべて15pt・3列整合済み）
+  // 敵軍プリセット（すべて15pt・ロール固定属性：聖騎士/僧侶は闇・3列整合済み）
   const ENEMY_PRESETS = [
     {
       id: 'enemy_standard',
@@ -768,11 +768,11 @@
     {
       id: 'enemy_elite',
       name: '暗黒精鋭騎士団 (4体)',
-      desc: '少数精鋭ミラー・高火力対決用',
+      desc: '闇の聖騎士×2・闇僧侶・雷魔導士の高火力精鋭部隊',
       tactic: 'strongest',
       units: [
-        { role: 'paladin', elem: 'fire',      col: 2, row: 0 },
-        { role: 'paladin', elem: 'ice',       col: 2, row: 2 },
+        { role: 'paladin', elem: 'dark',      col: 2, row: 0 },
+        { role: 'paladin', elem: 'dark',      col: 2, row: 2 },
         { role: 'priest',  elem: 'dark',      col: 1, row: 1 },
         { role: 'wizard',  elem: 'lightning', col: 0, row: 1 }
       ]
@@ -780,28 +780,28 @@
     {
       id: 'enemy_swarm',
       name: '疾風の遊撃大隊 (7体)',
-      desc: '手数重視・多属性ラッシュ対決用',
+      desc: '火剣士×3＋風弓兵×3の烈火拡散ラッシュ＆闇僧侶支援',
       tactic: 'combo',
       units: [
-        { role: 'blader', elem: 'fire',      col: 2, row: 0 },
-        { role: 'blader', elem: 'wind',      col: 2, row: 1 },
-        { role: 'blader', elem: 'ice',       col: 2, row: 2 },
-        { role: 'archer', elem: 'lightning', col: 1, row: 0 },
-        { role: 'priest', elem: 'dark',      col: 1, row: 1 },
-        { role: 'archer', elem: 'fire',      col: 1, row: 2 },
-        { role: 'archer', elem: 'wind',      col: 0, row: 1 }
+        { role: 'blader', elem: 'fire', col: 2, row: 0 },
+        { role: 'blader', elem: 'fire', col: 2, row: 1 },
+        { role: 'blader', elem: 'fire', col: 2, row: 2 },
+        { role: 'archer', elem: 'wind', col: 1, row: 0 },
+        { role: 'priest', elem: 'dark', col: 1, row: 1 },
+        { role: 'archer', elem: 'wind', col: 1, row: 2 },
+        { role: 'archer', elem: 'wind', col: 0, row: 1 }
       ]
     },
     {
       id: 'enemy_abyss',
-      name: '深淵の闇の軍勢 (5体・全闇)',
-      desc: '全員が闇属性！光属性・聖印コンボで撃破せよ',
+      name: '深淵の重装軍団 (5体)',
+      desc: '闇の聖騎士＆僧侶を軸に氷重戦士で固めた重装隊列！光属性で迎え撃て',
       tactic: 'weakest',
       units: [
         { role: 'paladin', elem: 'dark', col: 2, row: 1 },
-        { role: 'knight',  elem: 'dark', col: 2, row: 0 },
-        { role: 'knight',  elem: 'dark', col: 2, row: 2 },
-        { role: 'blader',  elem: 'dark', col: 1, row: 1 },
+        { role: 'knight',  elem: 'ice',  col: 2, row: 0 },
+        { role: 'knight',  elem: 'ice',  col: 2, row: 2 },
+        { role: 'blader',  elem: 'fire', col: 1, row: 1 },
         { role: 'priest',  elem: 'dark', col: 0, row: 1 }
       ]
     }
@@ -850,10 +850,10 @@
       tactic: 'combo',
       desc: '5体編成に強化された騎士団！前衛のかばうと後衛魔導士の全体魔法に注意。',
       units: [
-        { role: 'paladin', elem: 'light',     col: 2, row: 0 },
+        { role: 'paladin', elem: 'dark',      col: 2, row: 0 },
         { role: 'knight',  elem: 'ice',       col: 2, row: 2 },
         { role: 'blader',  elem: 'fire',      col: 1, row: 0 },
-        { role: 'priest',  elem: 'light',     col: 1, row: 2 },
+        { role: 'priest',  elem: 'dark',      col: 1, row: 2 },
         { role: 'wizard',  elem: 'lightning', col: 0, row: 1 }
       ]
     },
@@ -871,7 +871,7 @@
       desc: '6体の精鋭がファランクス陣形で立ちはだかる最終決戦！光属性とタロットで突破せよ。',
       units: [
         { role: 'paladin', elem: 'dark',      col: 2, row: 1 },
-        { role: 'knight',  elem: 'dark',      col: 2, row: 0 },
+        { role: 'knight',  elem: 'ice',       col: 2, row: 0 },
         { role: 'blader',  elem: 'fire',      col: 2, row: 2 },
         { role: 'priest',  elem: 'dark',      col: 1, row: 1 },
         { role: 'archer',  elem: 'wind',      col: 1, row: 2 },
@@ -879,6 +879,19 @@
       ]
     }
   ];
+
+  /**
+   * チームとロールに応じた固定属性を返す
+   * 味方・敵ともにロールごとの固定属性とし、味方が光属性のロールは敵では闇属性に固定する
+   */
+  function getRoleElement(roleId, team = 'ally') {
+    const role = ROLES[roleId];
+    if (!role) return 'light';
+    if (team === 'enemy' && role.defaultElem === 'light') {
+      return 'dark';
+    }
+    return role.defaultElem;
+  }
 
   TOG.Data = {
     RULES,
@@ -889,6 +902,7 @@
     FOUR_ELEMENTS,
     getElementalMultiplier,
     getAilmentResistance,
+    getRoleElement,
     AILMENTS,
     COMBO_RECIPES,
     ROLES,
