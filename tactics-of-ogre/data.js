@@ -809,19 +809,19 @@
     },
     mon_05: {
       id: 'mon_05', num: '05', name: 'ワーグ・ライダー', enName: 'Warg Rider',
-      tier: 1, cost: 1, role: 'paladin', elem: 'dark', tileSpan: 1,
+      tier: 1, cost: 1, role: 'blader', elem: 'fire', tileSpan: 1,
       sprite: './assets/mon-05.png', faceFlip: 1, heightPx: 194, shadowScale: 1.14,
-      statMult: { hp: 0.92, atk: 0.98, def: 0.92, spd: 1.08 },
-      note: '魔狼の機動力と長槍の連撃・貫通を兼ね備える軽騎兵（対ロール：聖騎士／🌑闇）'
+      statMult: { hp: 0.94, atk: 1.00, def: 0.94, spd: 1.08 },
+      note: '魔狼の機動力と長槍の連撃で斬り込む軽騎兵（対ロール：剣士／🔥火）'
     },
 
     // --- TIER 2（コスト2）: オーク主力歩兵部隊 ---
     mon_06: {
       id: 'mon_06', num: '06', name: 'オーク歩兵', enName: 'Orc Footman',
-      tier: 2, cost: 2, role: 'paladin', elem: 'dark', tileSpan: 1,
+      tier: 2, cost: 2, role: 'blader', elem: 'fire', tileSpan: 1,
       sprite: './assets/mon-06.png', faceFlip: 1, heightPx: 206, shadowScale: 0.98,
-      statMult: { hp: 0.98, atk: 1.00, def: 0.98, spd: 1.00 },
-      note: '黒鉄兜と長剣・大盾で前線を支える主力戦士（対ロール：聖騎士／🌑闇）'
+      statMult: { hp: 1.04, atk: 1.02, def: 1.04, spd: 1.00 },
+      note: '黒鉄兜と長剣で前中列から斬り込む主力戦士（対ロール：剣士／🔥火）'
     },
     mon_07: {
       id: 'mon_07', num: '07', name: 'オーク重装兵', enName: 'Orc Ironclad',
@@ -855,10 +855,10 @@
     // --- TIER 3（コスト3）: 大型・重量級部隊（14・15は4マス大型＆能力2.5倍） ---
     mon_11: {
       id: 'mon_11', num: '11', name: 'オーガ棍棒兵', enName: 'Ogre Mauler',
-      tier: 3, cost: 3, role: 'knight', elem: 'ice', tileSpan: 1,
+      tier: 3, cost: 3, role: 'blader', elem: 'fire', tileSpan: 1,
       sprite: './assets/mon-11.png', faceFlip: 1, heightPx: 236, shadowScale: 1.14,
-      statMult: { hp: 1.08, atk: 1.10, def: 1.00, spd: 0.96 },
-      note: '巨体と剛腕の一撃で相手を吹き飛ばす重量級（対ロール：重戦士／❄️氷）'
+      statMult: { hp: 1.14, atk: 1.12, def: 1.04, spd: 0.96 },
+      note: '巨体と剛腕の連撃で前中列を叩き潰す重量級（対ロール：剣士／🔥火）'
     },
     mon_12: {
       id: 'mon_12', num: '12', name: '装甲オーガ重兵', enName: 'Armored Ogre',
@@ -913,10 +913,10 @@
     },
     mon_19: {
       id: 'mon_19', num: '19', name: '暗黒騎士・魔将', enName: 'Death Knight',
-      tier: 4, cost: 4, role: 'paladin', elem: 'dark', tileSpan: 1,
+      tier: 4, cost: 4, role: 'knight', elem: 'ice', tileSpan: 1,
       sprite: './assets/mon-19.png', faceFlip: 1, heightPx: 244, shadowScale: 1.12,
-      statMult: { hp: 1.08, atk: 1.10, def: 1.08, spd: 1.02 },
-      note: '漆黒の角兜と呪剣で前線を統べる聖騎士の宿敵（対ロール：聖騎士／🌑闇）'
+      statMult: { hp: 1.12, atk: 1.12, def: 1.12, spd: 1.02 },
+      note: '漆黒の角兜と重装甲で最前列を鉄壁防衛する魔将（対ロール：重戦士／❄️氷）'
     },
     mon_20: {
       id: 'mon_20', num: '20', name: '冥王・覇王', enName: 'Dark Overlord',
@@ -939,15 +939,15 @@
     {
       id: 'enemy_tier1_goblin',
       name: 'TIER 1 ゴブリン遊撃群 (6体)',
-      desc: 'ゴブリン＆魔狼ワーグの俊足ラッシュ部隊（剣士:火／弓兵:風／騎兵:闇）',
+      desc: 'ゴブリン＆魔狼ワーグの俊足ラッシュ部隊（剣士:火／弓兵:風）',
       tactic: 'balanced',
       units: [
-        { monsterId: 'mon_05', role: 'paladin', elem: 'dark', col: 2, row: 1 },
-        { monsterId: 'mon_04', role: 'blader',  elem: 'fire', col: 2, row: 0 },
-        { monsterId: 'mon_01', role: 'blader',  elem: 'fire', col: 2, row: 2 },
-        { monsterId: 'mon_03', role: 'blader',  elem: 'fire', col: 1, row: 1 },
-        { monsterId: 'mon_02', role: 'archer',  elem: 'wind', col: 0, row: 0 },
-        { monsterId: 'mon_02', role: 'archer',  elem: 'wind', col: 0, row: 2 }
+        { monsterId: 'mon_05', role: 'blader', elem: 'fire', col: 2, row: 1 },
+        { monsterId: 'mon_04', role: 'blader', elem: 'fire', col: 2, row: 0 },
+        { monsterId: 'mon_01', role: 'blader', elem: 'fire', col: 2, row: 2 },
+        { monsterId: 'mon_03', role: 'blader', elem: 'fire', col: 1, row: 1 },
+        { monsterId: 'mon_02', role: 'archer', elem: 'wind', col: 0, row: 0 },
+        { monsterId: 'mon_02', role: 'archer', elem: 'wind', col: 0, row: 2 }
       ]
     },
     {
@@ -956,21 +956,21 @@
       desc: '歩兵・重装・狂戦士・弩弓兵・呪術師が揃う王道オーク軍団',
       tactic: 'balanced',
       units: [
-        { monsterId: 'mon_07', role: 'knight',  elem: 'ice',  col: 2, row: 0 },
-        { monsterId: 'mon_06', role: 'paladin', elem: 'dark', col: 2, row: 2 },
-        { monsterId: 'mon_08', role: 'blader',  elem: 'fire', col: 1, row: 0 },
-        { monsterId: 'mon_10', role: 'priest',  elem: 'dark', col: 1, row: 2 },
-        { monsterId: 'mon_09', role: 'archer',  elem: 'wind', col: 0, row: 1 }
+        { monsterId: 'mon_07', role: 'knight', elem: 'ice',  col: 2, row: 0 },
+        { monsterId: 'mon_06', role: 'blader', elem: 'fire', col: 2, row: 2 },
+        { monsterId: 'mon_08', role: 'blader', elem: 'fire', col: 1, row: 0 },
+        { monsterId: 'mon_10', role: 'priest', elem: 'dark', col: 1, row: 2 },
+        { monsterId: 'mon_09', role: 'archer', elem: 'wind', col: 0, row: 1 }
       ]
     },
     {
       id: 'enemy_tier3_heavy',
       name: 'TIER 3 巨人バトル・トロール軍団 (大型4マス＋3体)',
-      desc: '4マス占有・能力2.5倍のバトル・トロールと魔獣使い剣士の重量級パーティ',
+      desc: '4マス占有・能力2.5倍のバトル・トロールとオーガ・魔獣使い剣士の重量級パーティ',
       tactic: 'balanced',
       units: [
         { monsterId: 'mon_14', role: 'paladin', elem: 'dark', col: 2, row: 0 },
-        { monsterId: 'mon_11', role: 'knight',  elem: 'ice',  col: 2, row: 2 },
+        { monsterId: 'mon_11', role: 'blader',  elem: 'fire', col: 2, row: 2 },
         { monsterId: 'mon_12', role: 'knight',  elem: 'ice',  col: 1, row: 2 },
         { monsterId: 'mon_13', role: 'blader',  elem: 'fire', col: 0, row: 1 }
       ]
@@ -990,11 +990,11 @@
     {
       id: 'enemy_tier4_abyss',
       name: 'TIER 4 冥王と闇の幹部軍 (5体)',
-      desc: '冥王・魔将・闇の神官に加えダークエルフ弓兵＆ネクロマンサーが集う最強軍団',
+      desc: '冥王・魔将(重騎士)・闇の神官に加えダークエルフ弓兵＆ネクロマンサーが集う最強軍団',
       tactic: 'balanced',
       units: [
         { monsterId: 'mon_20', role: 'paladin', elem: 'dark',      col: 2, row: 1 },
-        { monsterId: 'mon_19', role: 'paladin', elem: 'dark',      col: 2, row: 0 },
+        { monsterId: 'mon_19', role: 'knight',  elem: 'ice',       col: 2, row: 0 },
         { monsterId: 'mon_18', role: 'priest',  elem: 'dark',      col: 1, row: 2 },
         { monsterId: 'mon_16', role: 'archer',  elem: 'wind',      col: 0, row: 0 },
         { monsterId: 'mon_17', role: 'wizard',  elem: 'lightning', col: 0, row: 2 }

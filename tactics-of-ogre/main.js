@@ -647,16 +647,36 @@
         `;
       }
 
-      // 他の列に移動した場合のスキル変化プレビュー
+      // 他の列に移動した場合のスキル変化プレビュー（敵の列制限による待機列も明記）
+      const canActNow = engine.canUnitAct ? engine.canUnitAct(unit) : true;
+      const reqColText =
+        unit.team === 'enemy' && (unit.roleId === 'knight' || unit.roleId === 'paladin')
+          ? '最前列'
+          : unit.team === 'enemy' && unit.roleId === 'blader'
+          ? '前列・中列'
+          : '';
       const colSkillsHtml = [2, 1, 0]
         .map((c) => {
           const sk = role.skills[c];
           const isCurrent = c === unit.col;
+          const canHere = engine.canUnitActAtCol ? engine.canUnitActAtCol(unit, c) : true;
+          if (!canHere) {
+            return `<div style="font-size:0.71rem; color:${isCurrent ? '#fca5a5' : '#64748b'};">
+              ${isCurrent ? '▶ ' : '・'}${D.COL_LABELS[c]}：<strong>攻撃不可（待機）</strong> [${reqColText}へ移動で攻撃可]
+            </div>`;
+          }
           return `<div style="font-size:0.71rem; color:${isCurrent ? '#fef08a' : '#94a3b8'};">
             ${isCurrent ? '▶ ' : '・'}${D.COL_LABELS[c]}：<strong>${sk.name}</strong> [${sk.tag}]
           </div>`;
         })
         .join('');
+
+      const activeSkillHeadHtml = canActNow
+        ? `<strong>発動スキル：${activeSkill.name}</strong><span class="skill-tag">${activeSkill.tag}</span>`
+        : `<strong style="color:#fca5a5;">⏸ 待機中（攻撃不可）</strong><span class="skill-tag">射程外</span>`;
+      const activeSkillDescHtml = canActNow
+        ? activeSkill.desc
+        : `この兵種は${reqColText}に配置・前進した時のみ攻撃を開始します。`;
 
       const portraitSrc = mon ? mon.sprite : role.sprite;
       const subMetaLabel = mon
@@ -684,10 +704,9 @@
         </div>
         <div class="skill-box">
           <div class="skill-box-head">
-            <strong>発動スキル：${activeSkill.name}</strong>
-            <span class="skill-tag">${activeSkill.tag}</span>
+            ${activeSkillHeadHtml}
           </div>
-          <div style="font-size:0.74rem; color:#e2e8f0;">${activeSkill.desc}</div>
+          <div style="font-size:0.74rem; color:#e2e8f0;">${activeSkillDescHtml}</div>
         </div>
         <div style="display:flex; flex-direction:column; gap:2px;">${colSkillsHtml}</div>
         ${elemTraitBox}
@@ -1492,7 +1511,7 @@
       el.codexContent.innerHTML = `
         <div class="formation-guide-banner">
           <strong>👹 敵モンスター図鑑（全20体 ／ TIER 1〜4）</strong><br>
-          <span>人間の6ロールと対になるスキル構成を持つモンスター軍団です。<strong>すべての敵キャラの属性は兵種（ロール）に完全連動</strong>（⚔️剣士=🔥火 ／ 🏹弓兵=🌪️風 ／ 🪄魔導士=⚡雷 ／ 🪓重戦士=❄️氷 ／ 🛡️聖騎士・✝️僧侶=🌑闇）、<strong>TIER の数値がそのままコスト（1〜4pt）</strong>になります。<strong>14・15 は大型キャラ（4マス占有・能力2.5倍）</strong>です。</span>
+          <span>人間の6ロールと対になるスキル構成を持つモンスター軍団です。<strong>すべての敵キャラの属性は兵種（ロール）に完全連動</strong>（⚔️剣士=🔥火 ／ 🏹弓兵=🌪️風 ／ 🪄魔導士=⚡雷 ／ 🪓重戦士=❄️氷 ／ 🛡️聖騎士・✝️僧侶=🌑闇）、<strong>TIER の数値がそのままコスト（1〜4pt）</strong>になります。<strong>14・15 は大型キャラ（4マス占有・能力2.5倍）</strong>です。<br>※<strong>攻撃可能列ルール</strong>：敵の重戦士(重騎士)・聖騎士は<strong>最前列のみ</strong>、敵の剣士は<strong>前列・中列のみ</strong>攻撃可能（射程外にいる間は前進するまで待機します）。</span>
         </div>
         ${tierSections}
       `;

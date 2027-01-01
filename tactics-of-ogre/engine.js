@@ -66,7 +66,13 @@
       baseSpd: Math.max(10, Math.round(role.spd * spdMult)),
       baseCrit: role.crit,
       shield: 0,
-      atb: Math.random() * 16, // 開幕の行動タイミングにわずかな自然なバラつきを持たせる
+      // 敵モンスターの列制限（重騎士・聖騎士は最前列のみ、剣士は前中列のみ）に該当する待機ユニットは初期ATBを0にする
+      atb:
+        team === 'enemy' &&
+        (((resolvedRoleId === 'knight' || resolvedRoleId === 'paladin') && safeCol < 2) ||
+          (resolvedRoleId === 'blader' && safeCol < 1))
+          ? 0
+          : Math.random() * 16, // 開幕の行動タイミングにわずかな自然なバラつきを持たせる
       stunTimer: 0,
       alive: true,
       statuses: {}, // { burn: { remaining, tickTimer }, ... }
@@ -695,6 +701,31 @@
     // 実効ステータス算出
     // -----------------------------------------------------------------
 
+    /**
+     * 指定した列からユニットが攻撃・行動できるか判定する
+     * - 敵モンスターの重騎士(重戦士)・聖騎士：最前列（col=2）のみ攻撃可
+     * - 敵モンスターの剣士：前列（col=2）・中列（col=1）のみ攻撃可
+     */
+    canUnitActAtCol(unit, col) {
+      if (!unit) return false;
+      if (unit.team === 'enemy') {
+        if (unit.roleId === 'knight' || unit.roleId === 'paladin') {
+          return col === 2;
+        }
+        if (unit.roleId === 'blader') {
+          return col >= 1;
+        }
+      }
+      return true;
+    }
+
+    /**
+     * ユニットが現在の列で攻撃・行動可能かどうかを返す
+     */
+    canUnitAct(unit) {
+      return Boolean(unit && unit.alive && this.canUnitActAtCol(unit, unit.col));
+    }
+
     getUnitSkill(unit) {
       const role = D.ROLES[unit.roleId];
       return role.skills[unit.col] || role.skills[2];
@@ -856,6 +887,11 @@
       const readyUnits = [];
       for (const u of this.units) {
         if (!u.alive) continue;
+        // 敵の列制限（重騎士・聖騎士＝最前列のみ／剣士＝前中列のみ）：射程外は前進するまで待機
+        if (!this.canUnitAct(u)) {
+          u.atb = 0;
+          continue;
+        }
         if (u.stunTimer > 0) {
           u.stunTimer = Math.max(0, u.stunTimer - dt);
           continue;
@@ -869,7 +905,7 @@
 
       readyUnits.sort((a, b) => b.atb - a.atb);
       for (const actor of readyUnits) {
-        if (!actor.alive || this.phase !== 'battle') continue;
+        if (!actor.alive || this.phase !== 'battle' || !this.canUnitAct(actor)) continue;
         actor.atb = 0;
 
         // 麻痺判定：35%で行動不能＋0.8秒スタン
@@ -962,6 +998,7 @@
     // -----------------------------------------------------------------
 
     _executeUnitAction(actor) {
+      if (!this.canUnitAct(actor)) return;
       const skill = this.getUnitSkill(actor);
       actor.animAttack = 1.0;
 

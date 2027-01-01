@@ -1950,14 +1950,20 @@
         ctx.fillRect(barX + 1, barY + 1, (barW - 2) * shieldRatio, 2);
       }
 
-      // WT（ATB行動）バー（さらに細いシャープなゲージ）
+      // WT（ATB行動）バー（さらに細いシャープなゲージ／敵の射程外待機中は落ち着いたグレー表示）
+      const canActNow = engine.canUnitAct ? engine.canUnitAct(unit) : true;
       const wtY = barY + hpH + 1.5;
       const wtH = isLarge ? 4 : 3.5;
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
+      ctx.fillStyle = canActNow ? 'rgba(2, 6, 23, 0.92)' : 'rgba(15, 23, 42, 0.68)';
       ctx.fillRect(barX, wtY, barW, wtH);
-      const atbRatio = Math.max(0, Math.min(1, unit.atb / 100));
+      const atbRatio = canActNow ? Math.max(0, Math.min(1, unit.atb / 100)) : 0;
       ctx.fillStyle = unit.stunTimer > 0 ? '#94a3b8' : '#facc15';
       ctx.fillRect(barX + 0.75, wtY + 0.75, (barW - 1.5) * atbRatio, wtH - 1.5);
+      if (!canActNow) {
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.45)';
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(barX, wtY, barW, wtH);
+      }
 
       // 状態異常アイコン一覧を右上に並べる
       const statusKeys = Object.keys(unit.statuses);
