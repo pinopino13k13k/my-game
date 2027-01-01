@@ -490,11 +490,11 @@
         try {
           this.musicBus.gain.cancelScheduledValues(now);
           this.musicBus.gain.setValueAtTime(this.musicBus.gain.value, now);
-          this.musicBus.gain.linearRampToValueAtTime(0.0001, now + 0.16);
+          this.musicBus.gain.linearRampToValueAtTime(0.0001, now + 0.08);
           const oldBus = this.musicBus;
           setTimeout(() => {
             try { oldBus.disconnect(); } catch {}
-          }, 240);
+          }, 140);
         } catch {}
       }
       this.musicBus = this.ctx.createGain();
@@ -1661,8 +1661,10 @@
 
       const startPlayback = () => {
         if (this.muted || gen !== this.bgmGeneration) return;
-        const startAt = this.ctx.currentTime + 0.08;
-        this._scheduleVictorySegment(0, startAt, gen);
+        // 戦闘BGMフェードアウト(0.08s)の直後に冒頭3連符がクッキリ立ち上がるよう 0.10s 先から開始
+        const startAt = this.ctx.currentTime + 0.10;
+        // 2拍（約1秒）ずつの軽量チャンク予約で冒頭の音欠け・頭切れを完全に防止
+        this._scheduleVictoryChunk(0, startAt, gen, null);
       };
 
       if (this.ctx.state === 'running') {
@@ -1677,17 +1679,23 @@
       }
     }
 
-    _scheduleVictorySegment(startIndex, startTime, gen) {
+    /**
+     * 勝利ファンファーレを約2拍（約1秒）ずつの軽量チャンクで先読み予約する
+     * （全10小節を一括生成するとノード数が数千個になり冒頭1〜2秒が頭切れするため分割実行）
+     */
+    _scheduleVictoryChunk(startIndex, startTime, gen, prevChord = null) {
       if (this.muted || gen !== this.bgmGeneration || !this.ctx) return;
 
       const score = ORCHESTRA_VICTORY_SCORE;
       const secPerBeat = 60 / score.bpm; // 約 0.50847 秒（堂々としたミディアムテンポ）
       const bus = this.musicBus;
 
-      let cursor = startTime;
-      let prevChord = null;
+      // ブラウザ負荷で時刻がわずかに過ぎた場合も必ず現在時刻以降へ安全補正する
+      let cursor = Math.max(startTime, this.ctx.currentTime + 0.02);
+      let chunkBeats = 0;
+      let i = startIndex;
 
-      for (let i = startIndex; i < score.events.length; i++) {
+      while (i < score.events.length && chunkBeats < 2.0) {
         const ev = score.events[i];
         const durSec = ev.beats * secPerBeat;
         const gateSec = durSec * (ev.gate || 0.88);
@@ -1743,7 +1751,8 @@
         }
 
         // 2. オーケストラ和音伴奏（弦楽アンサンブル＋中低音ホルン＋チェロ＆チューバ低音）
-        const chordChanged = ev.chord !== prevChord || i === startIndex || (ev.accent && ev.beats >= 1.0);
+        const isSectionStart = i === 0 || i === score.loopFromIndex;
+        const chordChanged = ev.chord !== prevChord || isSectionStart || (ev.accent && ev.beats >= 1.0);
         if (chordChanged && chordObj) {
           prevChord = ev.chord;
           // 次のコード切替または次の大きな強拍までの長さを先読み
@@ -1848,13 +1857,20 @@
         }
 
         cursor += durSec;
+        chunkBeats += ev.beats;
+        i += 1;
       }
 
-      // ループ終端の少し手前で次のメインループ（loopFromIndex）をシームレス予約
-      const waitMs = Math.max(120, (cursor - this.ctx.currentTime - 0.20) * 1000);
+      // 次のチャンク先頭インデックス（末尾に達したらメインループ先頭へ戻る）
+      const wrapped = i >= score.events.length;
+      const nextIndex = wrapped ? score.loopFromIndex : i;
+      const nextPrevChord = wrapped ? null : prevChord;
+
+      // 次のチャンクを少し手前（約0.26秒前）で予約して途切れなくシームレス継続
+      const waitMs = Math.max(80, (cursor - this.ctx.currentTime - 0.26) * 1000);
       this.bgmTimer = setTimeout(() => {
         if (gen !== this.bgmGeneration) return;
-        this._scheduleVictorySegment(score.loopFromIndex, cursor, gen);
+        this._scheduleVictoryChunk(nextIndex, cursor, gen, nextPrevChord);
       }, waitMs);
     }
 
