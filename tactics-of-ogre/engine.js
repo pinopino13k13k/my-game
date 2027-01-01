@@ -20,8 +20,12 @@
    */
   function createUnit(team, roleId, elemId, col, row, level = 1, statScale = null) {
     const role = D.ROLES[roleId];
-    // 自軍・敵軍ともにロールごとの固有属性に固定（味方が光属性のロールは敵は闇属性）
-    const elem = D.getRoleElement(roleId, team);
+    // 自軍・敵軍ともにロールごとの固有属性に固定する（味方の光ロールは敵では闇属性に固定）
+    const elem = D.getRoleFixedElem
+      ? D.getRoleFixedElem(roleId, team)
+      : team === 'enemy' && role.defaultElem === 'light'
+      ? 'dark'
+      : role.defaultElem;
     const id = `${team}_${unitIdCounter++}`;
     const hpMult = statScale && statScale.hp ? statScale.hp : 1;
     const atkMult = statScale && statScale.atk ? statScale.atk : 1;
@@ -183,11 +187,9 @@
       this.enemyStatScale = null;
       this.enemyTarotBaseCooldown = 5.0;
       this.enemyPresetId = preset.id;
-      this.enemyTactic = preset.tactic || 'balanced';
-      this.prepEnemySpec = preset.units.map((u) => ({
-        ...u,
-        elem: D.getRoleElement(u.role, 'enemy')
-      }));
+      // 敵の作戦指示は常に「バランス」固定
+      this.enemyTactic = 'balanced';
+      this.prepEnemySpec = preset.units.map((u) => ({ ...u }));
       this.resetToPrep();
     }
 
@@ -201,11 +203,9 @@
       this.enemyStatScale = st.statScale;
       this.enemyTarotBaseCooldown = st.tarotCooldown || 5.0;
       this.enemyPresetId = 'campaign';
-      this.enemyTactic = st.tactic || 'balanced';
-      this.prepEnemySpec = st.units.map((u) => ({
-        ...u,
-        elem: D.getRoleElement(u.role, 'enemy')
-      }));
+      // 敵の作戦指示は常に「バランス」固定
+      this.enemyTactic = 'balanced';
+      this.prepEnemySpec = st.units.map((u) => ({ ...u }));
       this.resetToPrep();
       return st;
     }

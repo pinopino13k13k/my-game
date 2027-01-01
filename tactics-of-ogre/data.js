@@ -105,6 +105,20 @@
     return { chanceMult: 1.0, durationDelta: 0 };
   }
 
+  /**
+   * キャラクター（ロール）ごとの固定属性を返す
+   * - 自軍：ロール固有の defaultElem
+   * - 敵軍：ロール固有の属性（味方の光属性ロール＝聖騎士・僧侶は闇属性に固定）
+   */
+  function getRoleFixedElem(roleId, team = 'ally') {
+    const role = ROLES[roleId];
+    if (!role) return 'light';
+    if (team === 'enemy' && role.defaultElem === 'light') {
+      return 'dark';
+    }
+    return role.defaultElem;
+  }
+
   // 7種の状態異常定義
   const AILMENTS = {
     burn:     { id: 'burn',     name: '燃焼', elem: 'fire',      icon: '🔥', color: '#fb923c', duration: 6.0, desc: '1秒ごとにスリップダメージ' },
@@ -750,7 +764,7 @@
     }
   ];
 
-  // 敵軍プリセット（すべて15pt・ロール固定属性：聖騎士/僧侶は闇・3列整合済み）
+  // 敵軍プリセット（すべて15pt・3列整合済み／ロール固定属性・作戦「バランス」固定）
   const ENEMY_PRESETS = [
     {
       id: 'enemy_standard',
@@ -768,8 +782,8 @@
     {
       id: 'enemy_elite',
       name: '暗黒精鋭騎士団 (4体)',
-      desc: '闇の聖騎士×2・闇僧侶・雷魔導士の高火力精鋭部隊',
-      tactic: 'strongest',
+      desc: '少数精鋭ミラー・高火力対決用',
+      tactic: 'balanced',
       units: [
         { role: 'paladin', elem: 'dark',      col: 2, row: 0 },
         { role: 'paladin', elem: 'dark',      col: 2, row: 2 },
@@ -780,8 +794,8 @@
     {
       id: 'enemy_swarm',
       name: '疾風の遊撃大隊 (7体)',
-      desc: '火剣士×3＋風弓兵×3の烈火拡散ラッシュ＆闇僧侶支援',
-      tactic: 'combo',
+      desc: '手数重視・剣士(火)＆弓兵(風)の連撃ラッシュ対決用',
+      tactic: 'balanced',
       units: [
         { role: 'blader', elem: 'fire', col: 2, row: 0 },
         { role: 'blader', elem: 'fire', col: 2, row: 1 },
@@ -794,9 +808,9 @@
     },
     {
       id: 'enemy_abyss',
-      name: '深淵の重装軍団 (5体)',
-      desc: '闇の聖騎士＆僧侶を軸に氷重戦士で固めた重装隊列！光属性で迎え撃て',
-      tactic: 'weakest',
+      name: '深淵の暗黒大隊 (5体)',
+      desc: '闇の聖騎士・僧侶と氷の重戦士で固めた重装部隊！光属性・聖印コンボで突破せよ',
+      tactic: 'balanced',
       units: [
         { role: 'paladin', elem: 'dark', col: 2, row: 1 },
         { role: 'knight',  elem: 'ice',  col: 2, row: 0 },
@@ -816,7 +830,7 @@
     { id: 'castle',    name: '🏰 城内', desc: 'ステンドグラスと松明が照らす王宮の大広間' }
   ];
 
-  // ステージ攻略モード（全3ステージ：敵の出現数とレベルが段階的に上昇）
+  // ステージ攻略モード（全3ステージ：敵の出現数とレベルが段階的に上昇／ロール固定属性・作戦「バランス」固定）
   const CAMPAIGN_STAGES = [
     {
       id: 'stage_1',
@@ -847,7 +861,7 @@
       enemyLevel: 2,
       statScale: { hp: 1.0, atk: 1.0, def: 1.0, spd: 1.0 },
       tarotCooldown: 6.5,
-      tactic: 'combo',
+      tactic: 'balanced',
       desc: '5体編成に強化された騎士団！前衛のかばうと後衛魔導士の全体魔法に注意。',
       units: [
         { role: 'paladin', elem: 'dark',      col: 2, row: 0 },
@@ -867,7 +881,7 @@
       enemyLevel: 3,
       statScale: { hp: 1.15, atk: 1.12, def: 1.10, spd: 1.05 },
       tarotCooldown: 4.5,
-      tactic: 'weakest',
+      tactic: 'balanced',
       desc: '6体の精鋭がファランクス陣形で立ちはだかる最終決戦！光属性とタロットで突破せよ。',
       units: [
         { role: 'paladin', elem: 'dark',      col: 2, row: 1 },
@@ -880,19 +894,6 @@
     }
   ];
 
-  /**
-   * チームとロールに応じた固定属性を返す
-   * 味方・敵ともにロールごとの固定属性とし、味方が光属性のロールは敵では闇属性に固定する
-   */
-  function getRoleElement(roleId, team = 'ally') {
-    const role = ROLES[roleId];
-    if (!role) return 'light';
-    if (team === 'enemy' && role.defaultElem === 'light') {
-      return 'dark';
-    }
-    return role.defaultElem;
-  }
-
   TOG.Data = {
     RULES,
     COL_LABELS,
@@ -902,7 +903,8 @@
     FOUR_ELEMENTS,
     getElementalMultiplier,
     getAilmentResistance,
-    getRoleElement,
+    getRoleFixedElem,
+    getRoleElement: getRoleFixedElem,
     AILMENTS,
     COMBO_RECIPES,
     ROLES,
