@@ -1909,6 +1909,54 @@
         this.ctx.resume().then(startDefeat).catch(() => {});
       }
     }
+
+    /**
+     * 敗北時の採用コスト+1加算演出（希望を灯す上昇ハープ＆温かな金管・弦和音）
+     * sfxBus で鳴らすため敗北BGMを止めずに自然な余韻で重ねられます
+     */
+    playCostUp(delaySec = 0.45) {
+      if (this.muted) return;
+      this.unlock();
+      if (!this.ctx) return;
+
+      const trigger = () => {
+        if (this.muted) return;
+        const t0 = this.ctx.currentTime + Math.max(0.02, delaySec);
+        const bus = this.sfxBus;
+
+        // 煌めく上昇ハープアルペジオ（D5 → F#5 → A5 → D6）
+        const notes = [74, 78, 81, 86];
+        notes.forEach((midi, idx) => {
+          this._playHarp(midiToFreq(midi), t0 + idx * 0.065, 0.95, 0.16, bus, -0.22 + idx * 0.14);
+        });
+
+        // 頂点で温かなストリングス＆ブラス和音が響く
+        const chordAt = t0 + 0.20;
+        [62, 66, 69, 74].forEach((midi, idx) => {
+          this._playStrings(midiToFreq(midi), chordAt, 0.85, 0.085, {
+            bus,
+            pan: idx % 2 === 0 ? -0.24 : 0.24,
+            attack: 0.04,
+            release: 0.45,
+            cutoff: 2200
+          });
+        });
+        this._playBrass(midiToFreq(74), chordAt, 0.55, 0.11, {
+          bus,
+          style: 'horn',
+          pan: 0,
+          attack: 0.03,
+          release: 0.35,
+          brightness: 1650
+        });
+      };
+
+      if (this.ctx.state === 'running') {
+        trigger();
+      } else {
+        this.ctx.resume().then(trigger).catch(() => {});
+      }
+    }
   }
 
   TOG.SoundManager = SoundManager;

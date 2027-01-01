@@ -12,6 +12,8 @@
   // 部隊編成のルール定数
   const RULES = {
     MAX_COST: 15,
+    MAX_BONUS_COST: 9,  // 敗北ごとの採用コスト加算上限（+9）
+    MAX_TOTAL_COST: 24, // 基本15pt + 最大加算9pt = MAX 24pt
     MAX_UNITS: 9,
     GRID_COLS: 3, // 0: 後衛, 1: 中衛, 2: 前衛
     GRID_ROWS: 3, // 0: 上段, 1: 中段, 2: 下段

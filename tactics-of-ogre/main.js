@@ -82,21 +82,24 @@
     toastMsg: document.getElementById('toastMsg')
   };
 
-  // キャンペーン進捗（クリア済みステージ番号と最短クリアタイムを保存）
+  // キャンペーン進捗（クリア済みステージ番号・最短タイム・敗北による採用コスト加算を保存）
   function loadProgress() {
     try {
       const raw = localStorage.getItem(PROGRESS_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.cleared)) {
+          const cap = D.RULES.MAX_BONUS_COST || 9;
+          const bonusCost = Math.max(0, Math.min(cap, Math.floor(Number(parsed.bonusCost) || 0)));
           return {
             cleared: parsed.cleared,
-            bestTimes: parsed.bestTimes || {}
+            bestTimes: parsed.bestTimes || {},
+            bonusCost
           };
         }
       }
     } catch {}
-    return { cleared: [], bestTimes: {} };
+    return { cleared: [], bestTimes: {}, bonusCost: 0 };
   }
 
   function saveProgress() {
@@ -110,6 +113,8 @@
   }
 
   let campaignProgress = loadProgress();
+  // 保存されていた敗北コストボーナスをエンジンに復元（ステージクリアでは維持され、全面クリアやリスタートでリセット）
+  engine.setBonusCost(campaignProgress.bonusCost || 0);
   let lastClearBanner = null; // 勝利直後のクリア演出情報
 
   let selectedTile = null; // 初期状態は未選択（クリックで自由に選択・再クリックで解除）
@@ -318,14 +323,7 @@
 
     el.resetProgressBtn.addEventListener('click', () => {
       sound.playUiClick();
-      campaignProgress = { cleared: [], bestTimes: {} };
-      saveProgress();
-      if (engine.phase === 'prep') {
-        selectCampaignStage(1);
-      } else {
-        syncCampaignPanel();
-      }
-      showToast('ステージ攻略の進捗を初期化しました');
+      restartCampaign();
     });
 
     // 戦場テーマ選択（草原・山岳・海辺・街・城内 ※戦闘中でもいつでも切替可能）
@@ -400,6 +398,46 @@
     syncAllUI();
   }
 
+  /**
+   * 上部HUDの採用コストバッジに黄金のポップ演出を再生する
+   */
+  function triggerCostBadgePop() {
+    if (!el.allyCostBadge) return;
+    el.allyCostBadge.classList.remove('cost-pop');
+    // リフローでアニメーションを確実に再始動
+    void el.allyCostBadge.offsetWidth;
+    el.allyCostBadge.classList.add('cost-pop');
+  }
+
+  /**
+   * キャンペーン進行と敗北ボーナス（採用コスト加算）をリセットして STAGE 1 からリスタートする
+   */
+  function restartCampaign() {
+    sound.stopMusic();
+    syncVictoryPreviewBtn();
+    el.resultModal.classList.add('hidden');
+
+    const prevBonus = engine.bonusCost;
+    campaignProgress = { cleared: [], bestTimes: {}, bonusCost: 0 };
+    saveProgress();
+
+    engine.resetBonusCost(true);
+    selectedTile = null;
+    moveMode = false;
+    selectCampaignStage(1);
+
+    if (prevBonus > 0) {
+      pushLog(
+        `🔄 リスタート：ステージ進行と採用コストボーナス(+${prevBonus}pt)をリセットし、基本 ${D.RULES.MAX_COST}pt で STAGE 1 から再開します。`,
+        'system'
+      );
+      showToast(`🔄 STAGE 1 からリスタート（採用コスト ${D.RULES.MAX_COST}pt にリセット）`);
+    } else {
+      pushLog(`🔄 リスタート：ステージ進行を初期化し、STAGE 1 から再開します。`, 'system');
+      showToast('🔄 STAGE 1 からリスタートしました');
+    }
+  }
+
   function syncCampaignPanel() {
     const isPrep = engine.phase === 'prep';
     const currentNum = engine.currentStage ? engine.currentStage.number : null;
@@ -427,6 +465,11 @@
       `;
     }).join('');
 
+    const bonusHtml =
+      engine.bonusCost > 0
+        ? `<div class="cost-bonus-chip">🔥 敗北ボーナス +${engine.bonusCost}pt（上限 ${engine.getMaxAllyCost()} / ${D.RULES.MAX_TOTAL_COST}pt）</div>`
+        : '';
+
     if (engine.currentStage) {
       const st = engine.currentStage;
       const bgInfo = D.STAGES.find((b) => b.id === st.stageBg);
@@ -435,10 +478,11 @@
         <strong>${st.name}：${st.title}</strong>（${bgInfo ? bgInfo.name : ''} ／ 敵${st.units.length}体）
         ${best ? `<span class="best-time-tag">最短 ${formatTime(best)}</span>` : ''}<br>
         <span>${st.desc}</span>
+        ${bonusHtml}
       `;
     } else {
       el.campaignStageInfo.innerHTML =
-        '<strong>フリー対戦モード</strong><br><span>任意の敵軍プリセットと自由に対戦中です。上のSTAGEボタンを押すと攻略モードに戻れます。</span>';
+        `<strong>フリー対戦モード</strong><br><span>任意の敵軍プリセットと自由に対戦中です。上のSTAGEボタンを押すと攻略モードに戻れます。</span>${bonusHtml}`;
     }
   }
 
@@ -482,10 +526,16 @@
     el.allyPresetSelect.value = engine.allyPresetId;
     el.enemyPresetSelect.value = engine.enemyPresetId;
 
-    // 陣形とコスト（上部バーが絶対に2段にならないコンパクト表記）
+    // 陣形とコスト（上部バーが絶対に2段にならないコンパクト表記・敗北ボーナス時は黄金ハイライト）
+    const maxAllyCost = engine.getMaxAllyCost();
     el.allyFormationName.textContent = `${engine.allyFormation.icon} ${engine.allyFormation.name}`;
     el.enemyFormationName.textContent = `${engine.enemyFormation.icon} ${engine.enemyFormation.name}`;
-    el.allyCostBadge.textContent = `${engine.getTeamCost('ally')}/${D.RULES.MAX_COST}`;
+    el.allyCostBadge.textContent = `${engine.getTeamCost('ally')}/${maxAllyCost}`;
+    el.allyCostBadge.classList.toggle('boosted', engine.bonusCost > 0);
+    el.allyCostBadge.title =
+      engine.bonusCost > 0
+        ? `採用コスト上限 ${maxAllyCost}pt（基本${D.RULES.MAX_COST}pt ＋ 敗北ボーナス+${engine.bonusCost}pt ／ 最大${D.RULES.MAX_TOTAL_COST}pt）`
+        : `採用コスト上限 ${D.RULES.MAX_COST}pt（敗北ごとに+1pt、最大${D.RULES.MAX_TOTAL_COST}pt）`;
     el.enemyManaMini.textContent = `MP ${engine.mana.enemy.toFixed(1)}`;
 
     // タイマー＆オーバードライブ
@@ -672,9 +722,14 @@
 
     // 空きマスの場合：自軍かつ prep 中なら採用パネルを表示
     if (team === 'ally' && engine.phase === 'prep') {
-      const remainCost = D.RULES.MAX_COST - engine.getTeamCost('ally');
+      const maxCost = engine.getMaxAllyCost();
+      const remainCost = maxCost - engine.getTeamCost('ally');
       const count = engine.getTeamUnits('ally', false).length;
       el.inspectorHeading.textContent = `➕ ユニット採用（残り ${remainCost} pt）`;
+      const bonusNote =
+        engine.bonusCost > 0
+          ? `<div class="cost-bonus-chip" style="margin-top:0; margin-bottom:2px;">🔥 敗北ボーナス +${engine.bonusCost}pt 適用中（上限 ${maxCost}pt）</div>`
+          : '';
 
       const cards = D.ROLE_ORDER.map((rid) => {
         const r = D.ROLES[rid];
@@ -703,6 +758,7 @@
           <span class="panel-hint">この空きマス（${D.COL_LABELS[col]}）に採用するロールを選択</span>
           <button type="button" class="btn btn-xs btn-ghost" id="deselectBtn">✕ 解除</button>
         </div>
+        ${bonusNote}
         <div class="recruit-grid">${cards}</div>
       `;
 
@@ -1018,7 +1074,7 @@
         showToast('📂 保存したマイ部隊を読み込みました！');
         syncAllUI();
       } else {
-        showToast('保存データの読み込みに失敗しました');
+        showToast(`読み込み不可（現在の採用コスト上限 ${engine.getMaxAllyCost()}pt を超えています等）`);
       }
     } catch {
       showToast('保存データの読み込みに失敗しました');
@@ -1428,6 +1484,7 @@
     const curStage = engine.currentStage;
     let clearBannerHtml = '';
     let nextStageObj = null;
+    let isAllClear = false;
 
     if (summary.winner === 'ally' && curStage) {
       const isFirstClear = !campaignProgress.cleared.includes(curStage.number);
@@ -1439,23 +1496,99 @@
       if (!campaignProgress.bestTimes[key] || summary.duration < campaignProgress.bestTimes[key]) {
         campaignProgress.bestTimes[key] = summary.duration;
       }
-      saveProgress();
-      syncCampaignPanel();
 
       nextStageObj = D.CAMPAIGN_STAGES.find((s) => s.number === curStage.number + 1) || null;
 
       if (nextStageObj) {
+        // 通常ステージクリア時は敗北コストボーナスを維持したまま次ステージへ引き継ぐ
+        saveProgress();
+        syncCampaignPanel();
+        const carryNote =
+          engine.bonusCost > 0
+            ? `<div class="cost-bonus-chip">🔥 採用コスト上限 ${engine.getMaxAllyCost()}pt（+${engine.bonusCost}pt）は次のステージへ引き継がれます</div>`
+            : '';
         clearBannerHtml = `
           <div class="clear-banner">
             <div class="clear-banner-title">🎉 ${curStage.name}「${curStage.title}」CLEAR！</div>
             <div class="clear-banner-sub">${isFirstClear ? `✨ 新ステージ【${nextStageObj.name}：${nextStageObj.title}（敵${nextStageObj.units.length}体）】が解放されました！` : `次の【${nextStageObj.name}（敵${nextStageObj.units.length}体）】へ挑戦できます！`}</div>
+            ${carryNote}
           </div>
         `;
       } else {
+        // 全面クリア時は累積していた採用コストボーナスをリセット（基本15ptへ戻す）
+        isAllClear = true;
+        const hadBonus = engine.resetBonusCost(false);
+        campaignProgress.bonusCost = 0;
+        saveProgress();
+        syncCampaignPanel();
+        syncHeaderAndTarots();
+
+        if (hadBonus) {
+          pushLog(
+            `👑 全面クリア達成！累積していた採用コストボーナスが基本の ${D.RULES.MAX_COST}pt にリセットされました。`,
+            'system'
+          );
+        }
+        const resetNote = hadBonus
+          ? `<div class="panel-hint" style="margin-top:4px; color:#fef08a;">※全面クリアにより、累積した採用コストボーナスは基本の ${D.RULES.MAX_COST}pt にリセットされました。</div>`
+          : '';
         clearBannerHtml = `
           <div class="clear-banner all-clear">
             <div class="clear-banner-title">👑 ALL STAGES CLEAR！全3ステージ完全制覇！</div>
             <div class="clear-banner-sub">おめでとうございます！異なる編成・陣形・フリー対戦でもぜひ遊んでみてください！</div>
+            ${resetNote}
+          </div>
+        `;
+      }
+    } else if (summary.winner === 'enemy') {
+      // 敗北時：ユニット採用コストを +1（最大+9、計24ptまで累積）
+      const bonusRes = engine.addDefeatBonusCost();
+      campaignProgress.bonusCost = engine.bonusCost;
+      saveProgress();
+      syncCampaignPanel();
+      syncHeaderAndTarots();
+
+      const maxBonus = D.RULES.MAX_BONUS_COST || 9;
+      const pipsHtml = Array.from({ length: maxBonus }, (_, idx) => {
+        const filled = idx < bonusRes.bonusCost;
+        const newest = bonusRes.added && idx === bonusRes.bonusCost - 1;
+        return `<span class="cost-pip ${filled ? 'filled' : ''} ${newest ? 'newest' : ''}"></span>`;
+      }).join('');
+
+      if (bonusRes.added) {
+        // 戦況ログ・戦場エフェクト・上昇サウンド・コストバッジ跳ね演出を発火
+        pushLog(
+          `🔥 敗北ボーナス発動！採用コスト +1pt（${bonusRes.prevMax}pt → ${bonusRes.nextMax}pt ／ 累積 +${bonusRes.bonusCost}/${maxBonus}）`,
+          'combo'
+        );
+        renderer.playCostBonusEffect(bonusRes.prevMax, bonusRes.nextMax, bonusRes.bonusCost);
+        sound.playCostUp(0.5);
+        triggerCostBadgePop();
+        showToast(`🔥 採用コスト +1pt！（上限 ${bonusRes.nextMax}pt ／ 累積 +${bonusRes.bonusCost}）`);
+
+        clearBannerHtml = `
+          <div class="clear-banner cost-bonus">
+            <div class="clear-banner-title">🔥 援軍要請！ユニット採用コスト +1pt！</div>
+            <div class="cost-bonus-flow">
+              <span class="cost-bonus-prev">${bonusRes.prevMax}pt</span>
+              <span class="cost-bonus-arrow">➔</span>
+              <span class="cost-bonus-next">${bonusRes.nextMax}pt</span>
+              <span class="cost-bonus-delta">+1pt UP!</span>
+            </div>
+            <div class="cost-bonus-pips" aria-label="累積ボーナス ${bonusRes.bonusCost}/${maxBonus}">${pipsHtml}</div>
+            <div class="clear-banner-sub">累積ボーナス +${bonusRes.bonusCost} / 最大+${maxBonus}（MAX ${D.RULES.MAX_TOTAL_COST}pt）<br>「🛠️ 編成を調整」から空きマスに仲間を追加して再挑戦しよう！</div>
+          </div>
+        `;
+      } else {
+        pushLog(
+          `✨ 採用コストは最大上限（${D.RULES.MAX_TOTAL_COST}pt ／ 累積 +${maxBonus}）に到達済みです！フル編成で突破しよう！`,
+          'system'
+        );
+        clearBannerHtml = `
+          <div class="clear-banner cost-bonus">
+            <div class="clear-banner-title">✨ 採用コスト最大上限（MAX ${D.RULES.MAX_TOTAL_COST}pt）到達中！</div>
+            <div class="cost-bonus-pips" aria-label="累積ボーナス ${maxBonus}/${maxBonus}">${pipsHtml}</div>
+            <div class="clear-banner-sub">「🛠️ 編成を調整」から陣形・ロール・属性相性を組み替えて突破しよう！</div>
           </div>
         `;
       }
@@ -1467,15 +1600,23 @@
           ? `🏆 ${curStage.name} CLEAR! — 敵部隊を撃破！`
           : '🏆 VICTORY! — 敵部隊を撃破！'
         : curStage
-        ? `💔 ${curStage.name} 敗北... — 編成を見直そう`
+        ? `💔 ${curStage.name} 敗北... — 編成を増強しよう`
         : '💔 DEFEAT... — 部隊全滅';
 
-    // 「次のステージへ進む」ボタンの表示切替
+    // 「次のステージへ進む」／全面クリア時は「最初からリスタート」ボタンを表示
     if (nextStageObj) {
       el.resultNextStageBtn.textContent = `▶ ${nextStageObj.name} へ進む（敵${nextStageObj.units.length}体）`;
+      el.resultNextStageBtn.dataset.action = 'next';
       el.resultNextStageBtn.dataset.nextStage = String(nextStageObj.number);
       el.resultNextStageBtn.classList.remove('hidden');
+    } else if (isAllClear) {
+      el.resultNextStageBtn.textContent = '🔄 最初からリスタート';
+      el.resultNextStageBtn.dataset.action = 'restart';
+      el.resultNextStageBtn.dataset.nextStage = '';
+      el.resultNextStageBtn.classList.remove('hidden');
     } else {
+      el.resultNextStageBtn.dataset.action = '';
+      el.resultNextStageBtn.dataset.nextStage = '';
       el.resultNextStageBtn.classList.add('hidden');
     }
 
@@ -1564,6 +1705,10 @@
     sound.stopMusic();
     syncVictoryPreviewBtn();
     sound.playUiClick();
+    if (el.resultNextStageBtn.dataset.action === 'restart') {
+      restartCampaign();
+      return;
+    }
     const nextNum = Number(el.resultNextStageBtn.dataset.nextStage);
     el.resultModal.classList.add('hidden');
     if (nextNum) {

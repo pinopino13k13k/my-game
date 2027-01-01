@@ -348,6 +348,130 @@ html, body {
   box-shadow: 0 0 18px rgba(250, 204, 21, 0.3);
 }
 
+/* 敗北時の採用コスト+1加算演出バナー */
+.clear-banner.cost-bonus {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.26), rgba(234, 88, 12, 0.24), rgba(250, 204, 21, 0.20));
+  border: 1.5px solid #facc15;
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.34), inset 0 0 16px rgba(250, 204, 21, 0.14);
+  animation: costBannerPop 0.55s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+
+.cost-bonus-flow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 6px 0 4px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(2, 6, 23, 0.65);
+  border: 1px solid rgba(250, 204, 21, 0.55);
+  font-weight: 900;
+}
+
+.cost-bonus-prev {
+  color: #cbd5e1;
+  font-size: 0.92rem;
+}
+
+.cost-bonus-arrow {
+  color: #fb923c;
+  font-size: 0.95rem;
+}
+
+.cost-bonus-next {
+  color: #fde047;
+  font-size: 1.12rem;
+  text-shadow: 0 0 10px rgba(250, 204, 21, 0.65);
+}
+
+.cost-bonus-delta {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #facc15, #f97316);
+  color: #1e1b4b;
+  font-size: 0.82rem;
+  font-weight: 900;
+  animation: costDeltaPulse 1.1s ease-in-out infinite;
+}
+
+.cost-bonus-pips {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 5px 0 4px;
+}
+
+.cost-pip {
+  width: 14px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.28);
+  border: 1px solid rgba(148, 163, 184, 0.45);
+}
+
+.cost-pip.filled {
+  background: linear-gradient(90deg, #facc15, #fb923c);
+  border-color: #fef08a;
+  box-shadow: 0 0 6px rgba(250, 204, 21, 0.6);
+}
+
+.cost-pip.newest {
+  animation: costDeltaPulse 0.9s ease-in-out infinite;
+}
+
+.cost-bonus-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(245, 158, 11, 0.22);
+  border: 1px solid rgba(250, 204, 21, 0.6);
+  color: #fde047;
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+@keyframes costBannerPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.9) translateY(-6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes costDeltaPulse {
+  0%, 100% {
+    transform: scale(1);
+    filter: brightness(1);
+  }
+  50% {
+    transform: scale(1.08);
+    filter: brightness(1.18);
+  }
+}
+
+@keyframes costPillBoostPop {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.85);
+  }
+  35% {
+    transform: scale(1.26);
+    box-shadow: 0 0 18px 6px rgba(250, 204, 21, 0.65);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 8px 0 rgba(250, 204, 21, 0.35);
+  }
+}
+
 .clear-banner-title {
   font-size: 0.98rem;
   font-weight: 900;
@@ -404,6 +528,18 @@ html, body {
   color: var(--gold);
   font-weight: 800;
   font-size: 0.74rem;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.cost-pill.boosted {
+  background: linear-gradient(135deg, rgba(250, 204, 21, 0.34), rgba(249, 115, 22, 0.34));
+  border: 1px solid rgba(253, 224, 71, 0.78);
+  color: #fef08a;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.35);
+}
+
+.cost-pill.cost-pop {
+  animation: costPillBoostPop 0.95s ease-out;
 }
 
 .enemy-mana-mini {

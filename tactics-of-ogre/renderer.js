@@ -655,6 +655,66 @@
     }
 
     /**
+     * 敗北時の採用コスト+1加算を祝う黄金エフェクト（自陣中央の波動リング＋上昇パーティクル＋大文字ポップ）
+     */
+    playCostBonusEffect(prevMax, nextMax, bonusCost) {
+      const center = this.isoToScreen(BOARD_MAX_GX - 1, 1);
+      this.screenFlash = { alpha: 0.34, color: '#facc15' };
+
+      // 2重の黄金波動リング
+      this.effects.push({
+        kind: 'ring',
+        x: center.x,
+        y: center.y,
+        maxR: 210,
+        color: '#facc15',
+        t: 0,
+        dur: 0.85
+      });
+      this.effects.push({
+        kind: 'ring',
+        x: center.x,
+        y: center.y,
+        maxR: 280,
+        color: '#fef08a',
+        t: -0.14,
+        dur: 0.95
+      });
+
+      // 上昇矢印＆ダイヤ光のパーティクル群
+      this._spawnBurstParticles(center.x, center.y - 35, '#facc15', 22, {
+        shape: 'arrowUp',
+        gravity: -155,
+        speedMin: 35,
+        speedMax: 115,
+        spreadX: 160
+      });
+      this._spawnBurstParticles(center.x, center.y - 25, '#fef08a', 18, {
+        shape: 'diamond',
+        gravity: -110,
+        speedMin: 45,
+        speedMax: 150,
+        spreadX: 150
+      });
+      this._spawnBurstParticles(center.x, center.y - 20, '#fb923c', 16, {
+        shape: 'spark',
+        gravity: 40,
+        speedMin: 70,
+        speedMax: 190,
+        spreadX: 130
+      });
+
+      this.spawnFloatText(
+        center.x,
+        center.y - 120,
+        `🔥 採用コスト +1pt！（${prevMax}→${nextMax}pt ／ 累積+${bonusCost}）`,
+        '#fde047',
+        22,
+        2.0
+      );
+    }
+
+    /**
      * 形状・重力・広がりを指定できる汎用エフェクトパーティクル生成
      * shape: 'circle' | 'spark' | 'shard' | 'cross' | 'diamond' | 'arrowUp'
      */

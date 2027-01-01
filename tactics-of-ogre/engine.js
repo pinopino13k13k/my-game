@@ -86,6 +86,9 @@
       this.simTime = 0;
       this.overtimeActive = false;
 
+      // コスト上限（全面クリア・リスタート後の15pt戻り等）を超えていれば自動で上限内に収める
+      this._enforceAllyCostLimit();
+
       this.units = [];
       // prep 時の編成を保存し、リセット・再戦時に完全復元できるようにする
       this.prepAllySpec = [];
@@ -101,6 +104,9 @@
       this.enemyLevel = 1;
       this.enemyStatScale = null;
       this.enemyTarotBaseCooldown = 5.0;
+
+      // 敗北による採用コスト加算（0〜+9pt、計15〜24pt。ステージクリアでは維持し、全面クリアやリスタートで0へリセット）
+      this.bonusCost = 0;
 
       this.allyFormation = D.FORMATIONS[D.FORMATIONS.length - 1];
       this.enemyFormation = D.FORMATIONS[D.FORMATIONS.length - 1];
@@ -168,6 +174,91 @@
     }
 
     /**
+     * 自軍の現在の採用コスト上限を返す（基本15pt ＋ 敗北ボーナス0〜9pt ＝ 最大24pt）
+     */
+    getMaxAllyCost() {
+      return D.RULES.MAX_COST + this.bonusCost;
+    }
+
+    /**
+     * 敗北ボーナス（採用コスト加算）を外部保存値などから設定する
+     */
+    setBonusCost(val) {
+      const cap = D.RULES.MAX_BONUS_COST || 9;
+      this.bonusCost = Math.max(0, Math.min(cap, Math.floor(Number(val) || 0)));
+      return this.bonusCost;
+    }
+
+    /**
+     * 敗北時に採用コストを +1（最大+9、計24ptまで）加算する
+     */
+    addDefeatBonusCost() {
+      const cap = D.RULES.MAX_BONUS_COST || 9;
+      const prevMax = this.getMaxAllyCost();
+      if (this.bonusCost >= cap) {
+        return {
+          added: false,
+          bonusCost: this.bonusCost,
+          prevMax,
+          nextMax: prevMax,
+          isCap: true
+        };
+      }
+      this.bonusCost += 1;
+      const nextMax = this.getMaxAllyCost();
+      return {
+        added: true,
+        bonusCost: this.bonusCost,
+        prevMax,
+        nextMax,
+        isCap: this.bonusCost >= cap
+      };
+    }
+
+    /**
+     * 全面クリアまたはリスタート時に採用コスト加算を 0 にリセットする
+     * enforceNow=true の場合は即座に現在の編成上限（15pt）へ収まるよう調整する
+     */
+    resetBonusCost(enforceNow = false) {
+      const hadBonus = this.bonusCost > 0;
+      this.bonusCost = 0;
+      if (enforceNow) {
+        this._enforceAllyCostLimit();
+        if (this.phase === 'prep') {
+          this.resetToPrep();
+        }
+      }
+      return hadBonus;
+    }
+
+    /**
+     * リセット後などで自軍コストが上限（基本15pt等）を超えている場合に自動で上限内へ収める
+     */
+    _enforceAllyCostLimit() {
+      const maxCost = this.getMaxAllyCost();
+      const calcSpecCost = (list) =>
+        list.reduce((sum, item) => {
+          const r = D.ROLES[item.role];
+          return sum + (r ? r.cost : 0);
+        }, 0);
+      if (calcSpecCost(this.prepAllySpec) <= maxCost) return false;
+
+      // 末尾（追加採用したユニット側）から上限内に収まるまで外す（最低1体は残す）
+      const trimmed = [...this.prepAllySpec];
+      while (trimmed.length > 1 && calcSpecCost(trimmed) > maxCost) {
+        trimmed.pop();
+      }
+      if (trimmed.length === 0 || calcSpecCost(trimmed) > maxCost) {
+        const preset = D.ALLY_PRESETS[0];
+        this.allyPresetId = preset.id;
+        this.prepAllySpec = preset.units.map((u) => ({ ...u }));
+      } else {
+        this.prepAllySpec = trimmed;
+      }
+      return true;
+    }
+
+    /**
      * 自軍プリセットを読み込む
      */
     loadAllyPreset(presetId) {
@@ -219,7 +310,8 @@
         const r = D.ROLES[item.role];
         return sum + (r ? r.cost : 0);
       }, 0);
-      if (totalCost > D.RULES.MAX_COST || specList.length > D.RULES.MAX_UNITS) return false;
+      const maxCost = this.getMaxAllyCost();
+      if (totalCost > maxCost || specList.length > D.RULES.MAX_UNITS) return false;
       this.allyPresetId = 'custom';
       this.prepAllySpec = specList
         .filter((item) => D.ROLES[item.role])
@@ -275,6 +367,9 @@
         enemyTarotsUsed: 0
       };
 
+      // コスト上限（全面クリア・リスタート後の15pt戻り等）を超えていれば自動で上限内に収める
+      this._enforceAllyCostLimit();
+
       this.units = [];
       for (const spec of this.prepAllySpec) {
         this.units.push(createUnit('ally', spec.role, spec.elem, spec.col, spec.row, 1, null));
@@ -311,8 +406,9 @@
       if (currentUnits.length >= D.RULES.MAX_UNITS) {
         return { ok: false, reason: `最大${D.RULES.MAX_UNITS}体までです` };
       }
-      if (this.getTeamCost('ally') + role.cost > D.RULES.MAX_COST) {
-        return { ok: false, reason: `コスト上限(${D.RULES.MAX_COST}pt)を超えます` };
+      const maxCost = this.getMaxAllyCost();
+      if (this.getTeamCost('ally') + role.cost > maxCost) {
+        return { ok: false, reason: `コスト上限(${maxCost}pt)を超えます` };
       }
 
       const unit = createUnit('ally', roleId, role.defaultElem, col, row);
