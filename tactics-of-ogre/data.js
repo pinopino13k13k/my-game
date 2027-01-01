@@ -766,59 +766,226 @@
     }
   ];
 
-  // 敵軍プリセット（すべて15pt・3列整合済み／ロール固定属性・作戦「バランス」固定）
+  // 敵モンスターのティア区分（Tier 1〜3は4属性、Tier 4はすべて闇属性）
+  const MONSTER_TIERS = {
+    1: { tier: 1, name: 'TIER 1：ゴブリン＆軽装斥候部隊', badge: 'TIER 1', color: '#4ade80', note: '軽装・高回転の斥候と魔獣（火・風・雷・氷）' },
+    2: { tier: 2, name: 'TIER 2：オーク主力歩兵部隊',     badge: 'TIER 2', color: '#38bdf8', note: '攻防バランスの整った主力歩兵＆騎兵（火・風・雷・氷）' },
+    3: { tier: 3, name: 'TIER 3：大型・重量級部隊',       badge: 'TIER 3', color: '#fb923c', note: '巨体と重装甲で前線を圧倒する大型戦力（火・風・雷・氷）' },
+    4: { tier: 4, name: 'TIER 4：魔法・幹部・ボス部隊',   badge: 'TIER 4', color: '#c084fc', note: 'すべて闇属性（対光以外へ攻撃+20%）を帯びた幹部＆魔王軍' }
+  };
+
+  // 敵モンスター20体マスター定義（人間6ロールと役割が対になる設計）
+  // faceFlip: 1=素材が元々右向き、-1=素材が左向きのため敵配置（左上→右下向き）時に左右反転
+  const MONSTERS = {
+    // --- TIER 1: ゴブリン＆軽装斥候部隊（各属性） ---
+    mon_01: {
+      id: 'mon_01', num: '01', name: 'ゴブリン斥候', enName: 'Goblin Scout',
+      tier: 1, role: 'blader', elem: 'fire',
+      sprite: './assets/mon-01.png', faceFlip: -1, heightPx: 168,
+      statMult: { hp: 0.92, atk: 0.95, def: 0.92, spd: 1.04 },
+      note: '双短剣で切り込む軽量斥候（対ロール：剣士）'
+    },
+    mon_02: {
+      id: 'mon_02', num: '02', name: 'ゴブリン弓兵', enName: 'Goblin Archer',
+      tier: 1, role: 'archer', elem: 'wind',
+      sprite: './assets/mon-02.png', faceFlip: 1, heightPx: 174,
+      statMult: { hp: 0.92, atk: 0.96, def: 0.92, spd: 1.04 },
+      note: '軽装の遠距離射撃で後衛を狙う（対ロール：弓兵）'
+    },
+    mon_03: {
+      id: 'mon_03', num: '03', name: 'ゴブリン略奪兵', enName: 'Goblin Marauder',
+      tier: 1, role: 'blader', elem: 'lightning',
+      sprite: './assets/mon-03.png', faceFlip: -1, heightPx: 174,
+      statMult: { hp: 0.95, atk: 1.00, def: 0.94, spd: 1.05 },
+      note: '雷の連撃と麻痺で隊列をかき乱す遊撃兵（対ロール：剣士）'
+    },
+    mon_04: {
+      id: 'mon_04', num: '04', name: 'ワーグ', enName: 'Wild Warg',
+      tier: 1, role: 'blader', elem: 'wind',
+      sprite: './assets/mon-04.png', faceFlip: -1, heightPx: 164,
+      statMult: { hp: 0.96, atk: 1.02, def: 0.90, spd: 1.12 },
+      note: '最速クラスの機動で噛みつく俊足魔獣（対ロール：剣士）'
+    },
+    mon_05: {
+      id: 'mon_05', num: '05', name: 'ワーグ・ライダー', enName: 'Warg Rider',
+      tier: 1, role: 'paladin', elem: 'fire',
+      sprite: './assets/mon-05.png', faceFlip: -1, heightPx: 196,
+      statMult: { hp: 0.92, atk: 0.98, def: 0.92, spd: 1.08 },
+      note: '機動力と長槍の連撃・貫通を兼ね備える軽騎兵（対ロール：聖騎士）'
+    },
+
+    // --- TIER 2: オーク主力歩兵部隊（各属性） ---
+    mon_06: {
+      id: 'mon_06', num: '06', name: 'オーク歩兵', enName: 'Orc Footman',
+      tier: 2, role: 'paladin', elem: 'fire',
+      sprite: './assets/mon-06.png', faceFlip: 1, heightPx: 206,
+      statMult: { hp: 0.98, atk: 1.00, def: 0.98, spd: 1.00 },
+      note: '戦斧と丸盾で前線を支える主力戦士（対ロール：聖騎士）'
+    },
+    mon_07: {
+      id: 'mon_07', num: '07', name: 'オーク重装兵', enName: 'Orc Ironclad',
+      tier: 2, role: 'knight', elem: 'ice',
+      sprite: './assets/mon-07.png', faceFlip: 1, heightPx: 214,
+      statMult: { hp: 1.02, atk: 1.00, def: 1.04, spd: 0.98 },
+      note: '黒鉄甲冑と大盾で味方をかばう鉄壁の盾兵（対ロール：重戦士）'
+    },
+    mon_08: {
+      id: 'mon_08', num: '08', name: 'オーク狂戦士', enName: 'Orc Berserker',
+      tier: 2, role: 'blader', elem: 'fire',
+      sprite: './assets/mon-08.png', faceFlip: -1, heightPx: 210,
+      statMult: { hp: 1.05, atk: 1.08, def: 0.95, spd: 1.02 },
+      note: '双斧の烈火連撃で前線を斬り裂く猛将（対ロール：剣士）'
+    },
+    mon_09: {
+      id: 'mon_09', num: '09', name: 'オーク弩弓兵', enName: 'Orc Crossbowman',
+      tier: 2, role: 'archer', elem: 'lightning',
+      sprite: './assets/mon-09.png', faceFlip: 1, heightPx: 204,
+      statMult: { hp: 1.04, atk: 1.06, def: 1.02, spd: 0.98 },
+      note: '重クロスボウで雷撃狙撃・貫通射撃を放つ（対ロール：弓兵）'
+    },
+    mon_10: {
+      id: 'mon_10', num: '10', name: 'オーク重装騎兵', enName: 'Orc Boar Rider',
+      tier: 2, role: 'paladin', elem: 'ice',
+      sprite: './assets/mon-10.png', faceFlip: -1, heightPx: 222,
+      statMult: { hp: 1.04, atk: 1.04, def: 1.04, spd: 1.00 },
+      note: '戦猪の突進と氷槍で敵陣を貫く重騎兵（対ロール：聖騎士）'
+    },
+
+    // --- TIER 3: 大型・重量級部隊（各属性） ---
+    mon_11: {
+      id: 'mon_11', num: '11', name: 'オーガ棍棒兵', enName: 'Ogre Mauler',
+      tier: 3, role: 'knight', elem: 'fire',
+      sprite: './assets/mon-11.png', faceFlip: 1, heightPx: 240,
+      statMult: { hp: 1.08, atk: 1.10, def: 1.00, spd: 0.96 },
+      note: '巨体と剛腕の一撃で相手を吹き飛ばす重量級（対ロール：重戦士）'
+    },
+    mon_12: {
+      id: 'mon_12', num: '12', name: '装甲オーガ重兵', enName: 'Armored Ogre',
+      tier: 3, role: 'knight', elem: 'ice',
+      sprite: './assets/mon-12.png', faceFlip: 1, heightPx: 246,
+      statMult: { hp: 1.12, atk: 1.04, def: 1.12, spd: 0.94 },
+      note: '鋼鉄装甲と鉄球・大盾で完全防衛する最硬ガーディアン（対ロール：重戦士）'
+    },
+    mon_13: {
+      id: 'mon_13', num: '13', name: 'オーク魔獣使い', enName: 'Orc Beastmaster',
+      tier: 3, role: 'wizard', elem: 'wind',
+      sprite: './assets/mon-13.png', faceFlip: 1, heightPx: 222,
+      statMult: { hp: 1.06, atk: 1.04, def: 1.04, spd: 1.02 },
+      note: '魔獣を指揮し嵐のような範囲・連鎖攻撃を繰り出す（対ロール：魔導士）'
+    },
+    mon_14: {
+      id: 'mon_14', num: '14', name: 'バトル・トロール', enName: 'Battle Troll',
+      tier: 3, role: 'paladin', elem: 'lightning',
+      sprite: './assets/mon-14.png', faceFlip: -1, heightPx: 254,
+      statMult: { hp: 1.12, atk: 1.08, def: 1.06, spd: 0.94 },
+      note: '雷を纏う巨鎚と驚異のタフさで攻防を支配する巨人（対ロール：聖騎士）'
+    },
+    mon_15: {
+      id: 'mon_15', num: '15', name: '装甲突撃獣', enName: 'Armored War Beast',
+      tier: 3, role: 'knight', elem: 'ice',
+      sprite: './assets/mon-15.png', faceFlip: -1, heightPx: 214,
+      statMult: { hp: 1.14, atk: 1.06, def: 1.10, spd: 0.96 },
+      note: '鋼鉄の鎧を纏う巨犀。挑発・遅延・防御の要（対ロール：重戦士）'
+    },
+
+    // --- TIER 4: 魔法・幹部・ボス部隊（すべて闇属性） ---
+    mon_16: {
+      id: 'mon_16', num: '16', name: 'オーク呪術師', enName: 'Orc Shaman',
+      tier: 4, role: 'priest', elem: 'dark',
+      sprite: './assets/mon-16.png', faceFlip: 1, heightPx: 224,
+      statMult: { hp: 1.02, atk: 1.04, def: 1.00, spd: 1.00 },
+      note: '闇の呪術で味方を癒し攻撃を底上げする異端の祈祷師（対ロール：僧侶）'
+    },
+    mon_17: {
+      id: 'mon_17', num: '17', name: 'ダーク・ネクロマンサー', enName: 'Dark Necromancer',
+      tier: 4, role: 'wizard', elem: 'dark',
+      sprite: './assets/mon-17.png', faceFlip: 1, heightPx: 234,
+      statMult: { hp: 1.04, atk: 1.08, def: 1.02, spd: 1.02 },
+      note: '死霊と闇の大魔法で敵部隊を一掃する冥界魔導士（対ロール：魔導士）'
+    },
+    mon_18: {
+      id: 'mon_18', num: '18', name: '闇の神官', enName: 'Shadow Cleric',
+      tier: 4, role: 'priest', elem: 'dark',
+      sprite: './assets/mon-18.png', faceFlip: 1, heightPx: 230,
+      statMult: { hp: 1.06, atk: 1.08, def: 1.04, spd: 1.02 },
+      note: '禁断の暗黒祈祷で部隊全体を支える高位の闇司祭（対ロール：僧侶）'
+    },
+    mon_19: {
+      id: 'mon_19', num: '19', name: '暗黒騎士・魔将', enName: 'Death Knight',
+      tier: 4, role: 'paladin', elem: 'dark',
+      sprite: './assets/mon-19.png', faceFlip: -1, heightPx: 244,
+      statMult: { hp: 1.08, atk: 1.10, def: 1.08, spd: 1.02 },
+      note: '紫炎の魔剣を振るい前線を統べる聖騎士の宿敵（対ロール：聖騎士）'
+    },
+    mon_20: {
+      id: 'mon_20', num: '20', name: '冥王・覇王', enName: 'Dark Overlord',
+      tier: 4, role: 'paladin', elem: 'dark',
+      sprite: './assets/mon-20.png', faceFlip: -1, heightPx: 256,
+      statMult: { hp: 1.15, atk: 1.14, def: 1.10, spd: 1.04 },
+      note: '魔王軍を統べる絶対君主。圧倒的威光で立ちはだかる最終ボス（対ロール：聖騎士）'
+    }
+  };
+
+  const MONSTER_ORDER = [
+    'mon_01', 'mon_02', 'mon_03', 'mon_04', 'mon_05',
+    'mon_06', 'mon_07', 'mon_08', 'mon_09', 'mon_10',
+    'mon_11', 'mon_12', 'mon_13', 'mon_14', 'mon_15',
+    'mon_16', 'mon_17', 'mon_18', 'mon_19', 'mon_20'
+  ];
+
+  // 敵軍プリセット（モンスター20体による4部隊・作戦「バランス」固定）
   const ENEMY_PRESETS = [
     {
-      id: 'enemy_standard',
-      name: '暗黒騎士団・標準部隊 (5体)',
-      desc: 'バランス型標準敵部隊（初回おすすめ）',
+      id: 'enemy_tier1_goblin',
+      name: 'TIER 1 ゴブリン遊撃群 (6体)',
+      desc: 'ゴブリン＆ワーグの俊足ラッシュ部隊（火・風・雷）',
       tactic: 'balanced',
       units: [
-        { role: 'paladin', elem: 'dark',      col: 2, row: 0 },
-        { role: 'knight',  elem: 'ice',       col: 2, row: 2 },
-        { role: 'blader',  elem: 'fire',      col: 1, row: 1 },
-        { role: 'archer',  elem: 'wind',      col: 0, row: 0 },
-        { role: 'wizard',  elem: 'lightning', col: 0, row: 2 }
+        { monsterId: 'mon_05', role: 'paladin', elem: 'fire',      col: 2, row: 1 },
+        { monsterId: 'mon_04', role: 'blader',  elem: 'wind',      col: 2, row: 0 },
+        { monsterId: 'mon_01', role: 'blader',  elem: 'fire',      col: 2, row: 2 },
+        { monsterId: 'mon_03', role: 'blader',  elem: 'lightning', col: 1, row: 1 },
+        { monsterId: 'mon_02', role: 'archer',  elem: 'wind',      col: 0, row: 0 },
+        { monsterId: 'mon_02', role: 'archer',  elem: 'wind',      col: 0, row: 2 }
       ]
     },
     {
-      id: 'enemy_elite',
-      name: '暗黒精鋭騎士団 (4体)',
-      desc: '少数精鋭ミラー・高火力対決用',
+      id: 'enemy_tier2_orc',
+      name: 'TIER 2 オーク正規軍 (5体)',
+      desc: '歩兵・重装・騎兵・狂戦士・弩弓兵が揃う王道オーク軍団',
       tactic: 'balanced',
       units: [
-        { role: 'paladin', elem: 'dark',      col: 2, row: 0 },
-        { role: 'paladin', elem: 'dark',      col: 2, row: 2 },
-        { role: 'priest',  elem: 'dark',      col: 1, row: 1 },
-        { role: 'wizard',  elem: 'lightning', col: 0, row: 1 }
+        { monsterId: 'mon_07', role: 'knight',  elem: 'ice',       col: 2, row: 0 },
+        { monsterId: 'mon_06', role: 'paladin', elem: 'fire',      col: 2, row: 2 },
+        { monsterId: 'mon_10', role: 'paladin', elem: 'ice',       col: 1, row: 0 },
+        { monsterId: 'mon_08', role: 'blader',  elem: 'fire',      col: 1, row: 2 },
+        { monsterId: 'mon_09', role: 'archer',  elem: 'lightning', col: 0, row: 1 }
       ]
     },
     {
-      id: 'enemy_swarm',
-      name: '疾風の遊撃大隊 (7体)',
-      desc: '手数重視・剣士(火)＆弓兵(風)の連撃ラッシュ対決用',
+      id: 'enemy_tier3_heavy',
+      name: 'TIER 3 オーガ＆巨獣軍団 (5体)',
+      desc: 'オーガ・トロール・装甲突撃獣の大型重量級パーティ',
       tactic: 'balanced',
       units: [
-        { role: 'blader', elem: 'fire', col: 2, row: 0 },
-        { role: 'blader', elem: 'fire', col: 2, row: 1 },
-        { role: 'blader', elem: 'fire', col: 2, row: 2 },
-        { role: 'archer', elem: 'wind', col: 1, row: 0 },
-        { role: 'priest', elem: 'dark', col: 1, row: 1 },
-        { role: 'archer', elem: 'wind', col: 1, row: 2 },
-        { role: 'archer', elem: 'wind', col: 0, row: 1 }
+        { monsterId: 'mon_12', role: 'knight',  elem: 'ice',       col: 2, row: 0 },
+        { monsterId: 'mon_11', role: 'knight',  elem: 'fire',      col: 2, row: 1 },
+        { monsterId: 'mon_15', role: 'knight',  elem: 'ice',       col: 2, row: 2 },
+        { monsterId: 'mon_14', role: 'paladin', elem: 'lightning', col: 1, row: 1 },
+        { monsterId: 'mon_13', role: 'wizard',  elem: 'wind',      col: 0, row: 1 }
       ]
     },
     {
-      id: 'enemy_abyss',
-      name: '深淵の暗黒大隊 (5体)',
-      desc: '闇の聖騎士・僧侶と氷の重戦士で固めた重装部隊！光属性・聖印コンボで突破せよ',
+      id: 'enemy_tier4_abyss',
+      name: 'TIER 4 冥王と闇の幹部軍 (5体・全闇)',
+      desc: '冥王・魔将・ネクロマンサーら全員が闇属性の最強幹部軍！光属性で迎え撃て',
       tactic: 'balanced',
       units: [
-        { role: 'paladin', elem: 'dark', col: 2, row: 1 },
-        { role: 'knight',  elem: 'ice',  col: 2, row: 0 },
-        { role: 'knight',  elem: 'ice',  col: 2, row: 2 },
-        { role: 'blader',  elem: 'fire', col: 1, row: 1 },
-        { role: 'priest',  elem: 'dark', col: 0, row: 1 }
+        { monsterId: 'mon_20', role: 'paladin', elem: 'dark', col: 2, row: 1 },
+        { monsterId: 'mon_19', role: 'paladin', elem: 'dark', col: 2, row: 0 },
+        { monsterId: 'mon_16', role: 'priest',  elem: 'dark', col: 1, row: 0 },
+        { monsterId: 'mon_18', role: 'priest',  elem: 'dark', col: 1, row: 2 },
+        { monsterId: 'mon_17', role: 'wizard',  elem: 'dark', col: 0, row: 1 }
       ]
     }
   ];
@@ -832,66 +999,66 @@
     { id: 'castle',    name: '🏰 城内', desc: 'ステンドグラスと松明が照らす王宮の大広間' }
   ];
 
-  // ステージ攻略モード（全3ステージ：敵の出現数とレベルが段階的に上昇／ロール固定属性・作戦「バランス」固定）
+  // ステージ攻略モード（全3ステージ：Tier 1〜4のモンスター軍団が段階的に登場・作戦「バランス」固定）
   const CAMPAIGN_STAGES = [
     {
       id: 'stage_1',
       number: 1,
       name: 'STAGE 1',
-      title: '緑風の街道・先遣隊',
+      title: '緑風の街道・ゴブリン斥候隊',
       difficulty: '★☆☆ 入門',
       stageBg: 'grassland',
       enemyLevel: 1,
       statScale: { hp: 0.85, atk: 0.85, def: 0.85, spd: 0.92 },
       tarotCooldown: 10.0,
       tactic: 'balanced',
-      desc: '4体の敵先遣隊と激突！まずは陣形と属性連携コンボの基本を掴もう。',
+      desc: 'ゴブリン＆オークの先遣隊4体と激突！まずは陣形と属性連携コンボの基本を掴もう。',
       units: [
-        { role: 'knight', elem: 'ice',  col: 2, row: 0 },
-        { role: 'blader', elem: 'fire', col: 2, row: 2 },
-        { role: 'archer', elem: 'wind', col: 1, row: 1 },
-        { role: 'priest', elem: 'dark', col: 0, row: 1 }
+        { monsterId: 'mon_07', role: 'knight', elem: 'ice',  col: 2, row: 0 },
+        { monsterId: 'mon_01', role: 'blader', elem: 'fire', col: 2, row: 2 },
+        { monsterId: 'mon_02', role: 'archer', elem: 'wind', col: 1, row: 1 },
+        { monsterId: 'mon_16', role: 'priest', elem: 'dark', col: 0, row: 1 }
       ]
     },
     {
       id: 'stage_2',
       number: 2,
       name: 'STAGE 2',
-      title: '蒼嶺の関所・遊撃騎士団',
+      title: '蒼嶺の関所・オーク＆オーガ主力軍',
       difficulty: '★★☆ 標準',
       stageBg: 'mountain',
       enemyLevel: 2,
-      statScale: { hp: 1.0, atk: 1.0, def: 1.0, spd: 1.0 },
+      statScale: { hp: 0.96, atk: 0.96, def: 0.96, spd: 0.98 },
       tarotCooldown: 6.5,
       tactic: 'balanced',
-      desc: '5体編成に強化された騎士団！前衛のかばうと後衛魔導士の全体魔法に注意。',
+      desc: '装甲オーガと重装騎兵が前線を固める5体編成！属性相性とコンボで重装甲を打ち砕け。',
       units: [
-        { role: 'paladin', elem: 'dark',      col: 2, row: 0 },
-        { role: 'knight',  elem: 'ice',       col: 2, row: 2 },
-        { role: 'blader',  elem: 'fire',      col: 1, row: 0 },
-        { role: 'priest',  elem: 'dark',      col: 1, row: 2 },
-        { role: 'wizard',  elem: 'lightning', col: 0, row: 1 }
+        { monsterId: 'mon_10', role: 'paladin', elem: 'ice',       col: 2, row: 0 },
+        { monsterId: 'mon_12', role: 'knight',  elem: 'ice',       col: 2, row: 2 },
+        { monsterId: 'mon_08', role: 'blader',  elem: 'fire',      col: 1, row: 0 },
+        { monsterId: 'mon_09', role: 'archer',  elem: 'lightning', col: 1, row: 2 },
+        { monsterId: 'mon_13', role: 'wizard',  elem: 'wind',      col: 0, row: 1 }
       ]
     },
     {
       id: 'stage_3',
       number: 3,
       name: 'STAGE 3',
-      title: '王宮の玉座・深淵の近衛軍',
+      title: '王宮の玉座・冥王と暗黒幹部軍',
       difficulty: '★★★ 激戦',
       stageBg: 'castle',
       enemyLevel: 3,
-      statScale: { hp: 1.15, atk: 1.12, def: 1.10, spd: 1.05 },
+      statScale: { hp: 1.06, atk: 1.04, def: 1.04, spd: 1.02 },
       tarotCooldown: 4.5,
       tactic: 'balanced',
-      desc: '6体の精鋭がファランクス陣形で立ちはだかる最終決戦！光属性とタロットで突破せよ。',
+      desc: '冥王・魔将・ネクロマンサーら闇の幹部6体が立ちはだかる最終決戦！光属性とタロットで突破せよ。',
       units: [
-        { role: 'paladin', elem: 'dark',      col: 2, row: 1 },
-        { role: 'knight',  elem: 'ice',       col: 2, row: 0 },
-        { role: 'blader',  elem: 'fire',      col: 2, row: 2 },
-        { role: 'priest',  elem: 'dark',      col: 1, row: 1 },
-        { role: 'archer',  elem: 'wind',      col: 1, row: 2 },
-        { role: 'wizard',  elem: 'lightning', col: 0, row: 1 }
+        { monsterId: 'mon_20', role: 'paladin', elem: 'dark',      col: 2, row: 1 },
+        { monsterId: 'mon_19', role: 'paladin', elem: 'dark',      col: 2, row: 0 },
+        { monsterId: 'mon_14', role: 'paladin', elem: 'lightning', col: 2, row: 2 },
+        { monsterId: 'mon_18', role: 'priest',  elem: 'dark',      col: 1, row: 1 },
+        { monsterId: 'mon_15', role: 'knight',  elem: 'ice',       col: 1, row: 2 },
+        { monsterId: 'mon_17', role: 'wizard',  elem: 'dark',      col: 0, row: 1 }
       ]
     }
   ];
@@ -911,6 +1078,9 @@
     COMBO_RECIPES,
     ROLES,
     ROLE_ORDER,
+    MONSTER_TIERS,
+    MONSTERS,
+    MONSTER_ORDER,
     FORMATIONS,
     TAROTS,
     TACTICS,

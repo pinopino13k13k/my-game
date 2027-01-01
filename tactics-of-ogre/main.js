@@ -604,11 +604,15 @@
     // ユニットがいる場合：詳細＆属性変更＆移動＆除隊
     if (unit) {
       const role = D.ROLES[unit.roleId];
+      const mon = unit.monsterId && D.MONSTERS ? D.MONSTERS[unit.monsterId] : null;
+      const tierInfo = mon && D.MONSTER_TIERS ? D.MONSTER_TIERS[mon.tier] : null;
       const elem = D.ELEMENTS[unit.elem];
       const eff = engine.getEffectiveStats(unit);
       const activeSkill = engine.getUnitSkill(unit);
 
-      el.inspectorHeading.textContent = `${elem.icon} ${unit.name}（コスト${unit.cost}）`;
+      el.inspectorHeading.textContent = mon
+        ? `${elem.icon} ${unit.name}（${tierInfo ? tierInfo.badge : ''}）`
+        : `${elem.icon} ${unit.name}（コスト${unit.cost}）`;
 
       const statusChips = Object.keys(unit.statuses)
         .map((sid) => {
@@ -649,13 +653,18 @@
         })
         .join('');
 
+      const portraitSrc = mon ? mon.sprite : role.sprite;
+      const subMetaLabel = mon
+        ? `${tierInfo ? tierInfo.badge : ''}・対ロール：${role.jobIcon || ''}${role.name} ｜ HP ${unit.hp}/${unit.maxHp}${unit.shield > 0 ? ` (+${unit.shield})` : ''}`
+        : `${role.raceGender || ''} ｜ HP ${unit.hp}/${unit.maxHp}${unit.shield > 0 ? ` (+${unit.shield})` : ''}`;
+
       el.inspectorBody.innerHTML = `
         <div class="unit-header-box">
           <div style="display:flex; align-items:center; gap:9px;">
-            <img class="unit-portrait" src="${role.sprite}" alt="${unit.name}" />
+            <img class="unit-portrait" src="${portraitSrc}" alt="${unit.name}" />
             <div>
               <div class="unit-name-lg">${elem.icon}${role.jobIcon || ''} ${unit.name}</div>
-              <div class="unit-sub-meta">${role.raceGender || ''} ｜ HP ${unit.hp}/${unit.maxHp}${unit.shield > 0 ? ` (+${unit.shield})` : ''}</div>
+              <div class="unit-sub-meta">${subMetaLabel}</div>
             </div>
           </div>
           <div style="display:flex; align-items:center; gap:6px;">
@@ -1347,10 +1356,10 @@
           <text x="316" y="59" text-anchor="middle" fill="#fef9c3" font-size="9.5" font-weight="900">光・聖/僧</text>
           <text x="316" y="14" text-anchor="middle" fill="#fde68a" font-size="9.5" font-weight="800">🛡️ 守護特化</text>
 
-          <!-- ノード：闇（敵の聖騎士・僧侶） -->
+          <!-- ノード：闇（TIER 4 幹部・ボスモンスター） -->
           <circle cx="316" cy="152" r="27" fill="rgba(192,132,252,0.25)" stroke="#c084fc" stroke-width="2.8" />
           <text x="316" y="149" text-anchor="middle" font-size="15">🌑</text>
-          <text x="316" y="165" text-anchor="middle" fill="#f3e8ff" font-size="9.5" font-weight="900">闇・敵聖/僧</text>
+          <text x="316" y="165" text-anchor="middle" fill="#f3e8ff" font-size="9.5" font-weight="900">闇・Tier4</text>
           <text x="316" y="194" text-anchor="middle" fill="#e9d5ff" font-size="9.5" font-weight="800">⚔️ 攻撃特化(対光以外+20%)</text>
         </svg>
       `;
@@ -1370,7 +1379,7 @@
             ${elemChartSvg}
             <div class="panel-hint" style="line-height:1.5; color:#cbd5e1;">
               ・<strong style="color:#fde68a;">✨ 光（味方：聖騎士・僧侶）</strong>：闇を含む全属性から不利とみなされ、<strong>被ダメ -20%</strong> ＆ <strong>全状態異常に高耐性</strong>。<br>
-              ・<strong style="color:#e9d5ff;">🌑 闇（敵：聖騎士・僧侶）</strong>：光を除く全属性を有利とみなし、<strong>攻撃 +20%</strong> ＆ <strong>状態異常付与率UP</strong>。<br>
+              ・<strong style="color:#e9d5ff;">🌑 闇（敵 TIER 4 モンスター）</strong>：光を除く全属性を有利とみなし、<strong>攻撃 +20%</strong> ＆ <strong>状態異常付与率UP</strong>。<br>
               ・<strong>状態異常耐性</strong>：不利属性からの異常は付与率 <strong>-35%</strong>（<code>RESIST</code>発動＆短縮）、同属性異常は <strong>-50%</strong>、有利属性からは <strong>+25%</strong> 延長！
             </div>
           </div>
@@ -1431,6 +1440,56 @@
         `;
       }).join('');
       el.codexContent.innerHTML = `<div class="codex-grid">${roleCards}</div>`;
+    } else if (activeCodexTab === 'monsters') {
+      // 敵モンスター20体図鑑（Tier 1〜4別：対になる人間ロール＋固定属性＋特徴）
+      const tierSections = [1, 2, 3, 4]
+        .map((tierNum) => {
+          const tInfo = D.MONSTER_TIERS[tierNum];
+          const list = D.MONSTER_ORDER.map((mid) => D.MONSTERS[mid]).filter((m) => m && m.tier === tierNum);
+          const cards = list
+            .map((m) => {
+              const r = D.ROLES[m.role];
+              const e = D.ELEMENTS[m.elem];
+              return `
+                <div class="codex-card monster-card" style="border-color:${e.color}55;">
+                  <div style="display:flex; align-items:center; gap:10px;">
+                    <img class="codex-portrait monster-portrait" src="${m.sprite}" alt="${m.name}" />
+                    <div style="flex:1; min-width:0;">
+                      <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; flex-wrap:wrap;">
+                        <strong style="font-size:0.92rem; color:#f8fafc;">${m.num}. ${m.name}</strong>
+                        <span class="monster-tier-badge" style="color:${tInfo.color}; border-color:${tInfo.color}66;">${tInfo.badge}</span>
+                      </div>
+                      <div class="monster-badges">
+                        <span class="monster-elem-pill" style="color:${e.color}; border-color:${e.color}66;">${e.icon} ${e.name}属性</span>
+                        <span class="monster-role-pill">対ロール：${r.jobIcon || ''} ${r.name}</span>
+                      </div>
+                      <div style="font-size:0.74rem; color:#cbd5e1; margin-top:4px; line-height:1.4;">${m.note}</div>
+                    </div>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+
+          return `
+            <section class="monster-tier-section">
+              <div class="monster-tier-head" style="border-left:4px solid ${tInfo.color};">
+                <strong style="color:${tInfo.color};">${tInfo.name}</strong>
+                <span class="panel-hint">${tInfo.note}</span>
+              </div>
+              <div class="monster-codex-grid">${cards}</div>
+            </section>
+          `;
+        })
+        .join('');
+
+      el.codexContent.innerHTML = `
+        <div class="formation-guide-banner">
+          <strong>👹 敵モンスター図鑑（全20体 ／ TIER 1〜4）</strong><br>
+          <span>人間の6ロールと対になるスキル構成を持つモンスター軍団です。<strong>TIER 1〜3 は各4属性（🔥火・🌪️風・⚡雷・❄️氷）</strong>、<strong>TIER 4（幹部・ボス）はすべて 🌑闇属性</strong>に固定されています。</span>
+        </div>
+        ${tierSections}
+      `;
     } else if (activeCodexTab === 'tarots') {
       const tarotCardsHtml = D.TAROTS.map((t) => {
         const elemInfo = t.elem ? D.ELEMENTS[t.elem] : null;

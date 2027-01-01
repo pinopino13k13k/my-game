@@ -4,7 +4,7 @@
  * 保存しておいたファイルからゲームを起動できるようにします。
  * ===================================================================== */
 
-const CACHE_NAME = 'my-game-arcade-v37';
+const CACHE_NAME = 'my-game-arcade-v38';
 
 // アプリ起動時にあらかじめ保存しておくファイルの一覧
 const APP_FILES = [
@@ -37,7 +37,27 @@ const APP_FILES = [
   './tactics-of-ogre/assets/char-blader.png',
   './tactics-of-ogre/assets/char-priest.png',
   './tactics-of-ogre/assets/char-archer.png',
-  './tactics-of-ogre/assets/char-wizard.png'
+  './tactics-of-ogre/assets/char-wizard.png',
+  './tactics-of-ogre/assets/mon-01.png',
+  './tactics-of-ogre/assets/mon-02.png',
+  './tactics-of-ogre/assets/mon-03.png',
+  './tactics-of-ogre/assets/mon-04.png',
+  './tactics-of-ogre/assets/mon-05.png',
+  './tactics-of-ogre/assets/mon-06.png',
+  './tactics-of-ogre/assets/mon-07.png',
+  './tactics-of-ogre/assets/mon-08.png',
+  './tactics-of-ogre/assets/mon-09.png',
+  './tactics-of-ogre/assets/mon-10.png',
+  './tactics-of-ogre/assets/mon-11.png',
+  './tactics-of-ogre/assets/mon-12.png',
+  './tactics-of-ogre/assets/mon-13.png',
+  './tactics-of-ogre/assets/mon-14.png',
+  './tactics-of-ogre/assets/mon-15.png',
+  './tactics-of-ogre/assets/mon-16.png',
+  './tactics-of-ogre/assets/mon-17.png',
+  './tactics-of-ogre/assets/mon-18.png',
+  './tactics-of-ogre/assets/mon-19.png',
+  './tactics-of-ogre/assets/mon-20.png'
 ];
 
 // インストール時：必要なファイルをキャッシュ（一時保存）する

@@ -63,6 +63,19 @@
         }
       }
 
+      // 敵モンスター（全20体・Tier 1〜4）の透過スプライトをプリロード
+      this.monsterImages = {};
+      if (D.MONSTERS && D.MONSTER_ORDER) {
+        for (const mid of D.MONSTER_ORDER) {
+          const mon = D.MONSTERS[mid];
+          if (mon && mon.sprite) {
+            const img = new Image();
+            img.src = mon.sprite;
+            this.monsterImages[mid] = img;
+          }
+        }
+      }
+
       // 画面演出用リスト
       this.effects = [];
       this.floatTexts = [];
@@ -1751,10 +1764,11 @@
     _drawUnit(ctx, unit, engine) {
       const base = this.unitToScreen(unit);
       const role = D.ROLES[unit.roleId];
+      const mon = unit.monsterId && D.MONSTERS ? D.MONSTERS[unit.monsterId] : null;
       const elem = D.ELEMENTS[unit.elem];
       const isAlly = unit.team === 'ally';
 
-      // ロールごとの身長バランス（表示が切れない限界まで最大拡大！）
+      // ロール／モンスターごとの身長バランス（大型モンスターは迫力あるサイズで表示）
       const roleHeights = {
         paladin: 222,
         knight:  196,
@@ -1763,7 +1777,7 @@
         archer:  214,
         wizard:  226
       };
-      const charH = roleHeights[unit.roleId] || 214;
+      const charH = mon ? (mon.heightPx || 214) : (roleHeights[unit.roleId] || 214);
 
       // 待機時の生き生きした呼吸リズム ＋ 攻撃時の踏み込み ＋ 被弾ノックバック
       const breathPhase = this.clock * 3.4 + unit.col * 1.2 + unit.row * 1.9;
@@ -1815,11 +1829,14 @@
       }
 
       // 3. 華麗な2Dペイント・透過スプライト描画（足元を支点に呼吸・攻撃・被弾を表現）
-      const spriteImg = this.charImages[unit.roleId];
+      const spriteImg =
+        mon && this.monsterImages[mon.id]
+          ? this.monsterImages[mon.id]
+          : this.charImages[unit.roleId];
       ctx.save();
       ctx.translate(footX, footY);
-      // キャラの向き（自軍は左向き・敵軍は右向き）
-      const facing = isAlly ? -1 : 1;
+      // キャラの向き（自軍は左向き・敵モンスターは素材ごとの自然な向きを補正して常に右向き＝味方側を向く）
+      const facing = isAlly ? -1 : mon ? (mon.faceFlip || 1) : 1;
       const atkZoom = unit.animAttack > 0 ? 1 + Math.sin(unit.animAttack * Math.PI) * 0.08 : 1;
       ctx.scale(facing * breathScaleX * atkZoom, breathScaleY * atkZoom);
 
@@ -1828,11 +1845,13 @@
         const drawH = charH;
         const drawW = drawH * aspect;
 
-        // 立体的な縁取りドロップシャドウ＋敵軍のさりげないダークトーン＋被弾フラッシュ
+        // 立体的な縁取りドロップシャドウ＋被弾フラッシュ（モンスターは鮮明な質感のまま深紅影を落とす）
         if (unit.animHit > 0.25) {
           ctx.filter = 'brightness(2.3) saturate(0.4)';
         } else if (!isAlly) {
-          ctx.filter = 'brightness(0.90) contrast(1.08) drop-shadow(0px 4px 5px rgba(80, 10, 28, 0.72))';
+          ctx.filter = mon
+            ? 'contrast(1.06) drop-shadow(0px 4px 6px rgba(45, 6, 20, 0.78))'
+            : 'brightness(0.90) contrast(1.08) drop-shadow(0px 4px 5px rgba(80, 10, 28, 0.72))';
         } else {
           ctx.filter = 'drop-shadow(0px 4px 5px rgba(5, 12, 30, 0.68))';
         }

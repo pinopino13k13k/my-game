@@ -17,27 +17,36 @@
   /**
    * ユニットの実体オブジェクトを生成する
    * statScale が渡された場合はステージ難易度（敵レベル）に応じて基礎能力を補正する
+   * monsterId が渡された場合は敵モンスター（全20体・Tier 1〜4）のロール・属性・能力補正を適用する
    */
-  function createUnit(team, roleId, elemId, col, row, level = 1, statScale = null) {
-    const role = D.ROLES[roleId];
-    // 自軍・敵軍ともにロールごとの固有属性に固定する（味方の光ロールは敵では闇属性に固定）
-    const elem = D.getRoleFixedElem
-      ? D.getRoleFixedElem(roleId, team)
+  function createUnit(team, roleId, elemId, col, row, level = 1, statScale = null, monsterId = null) {
+    const mon = monsterId && D.MONSTERS ? D.MONSTERS[monsterId] : null;
+    const resolvedRoleId = mon ? mon.role : roleId;
+    const role = D.ROLES[resolvedRoleId];
+    // モンスター指定時はそのモンスター固有の固定属性（Tier 1〜3は各4属性、Tier 4は闇属性）を使用
+    // 人間キャラはロール固有属性に固定する
+    const elem = mon
+      ? mon.elem
+      : D.getRoleFixedElem
+      ? D.getRoleFixedElem(resolvedRoleId, team)
       : team === 'enemy' && role.defaultElem === 'light'
       ? 'dark'
       : role.defaultElem;
     const id = `${team}_${unitIdCounter++}`;
-    const hpMult = statScale && statScale.hp ? statScale.hp : 1;
-    const atkMult = statScale && statScale.atk ? statScale.atk : 1;
-    const defMult = statScale && statScale.def ? statScale.def : 1;
-    const spdMult = statScale && statScale.spd ? statScale.spd : 1;
+    const mMult = mon && mon.statMult ? mon.statMult : null;
+    const hpMult = (statScale && statScale.hp ? statScale.hp : 1) * (mMult && mMult.hp ? mMult.hp : 1);
+    const atkMult = (statScale && statScale.atk ? statScale.atk : 1) * (mMult && mMult.atk ? mMult.atk : 1);
+    const defMult = (statScale && statScale.def ? statScale.def : 1) * (mMult && mMult.def ? mMult.def : 1);
+    const spdMult = (statScale && statScale.spd ? statScale.spd : 1) * (mMult && mMult.spd ? mMult.spd : 1);
     const maxHp = Math.max(40, Math.round(role.hp * hpMult));
 
     return {
       id,
       team, // 'ally' | 'enemy'
-      roleId,
-      name: role.name,
+      roleId: resolvedRoleId,
+      monsterId: mon ? mon.id : null,
+      tier: mon ? mon.tier : null,
+      name: mon ? mon.name : role.name,
       level,
       cost: role.cost,
       elem,
@@ -94,7 +103,7 @@
       this.allyTactic = 'balanced';
       this.enemyTactic = 'balanced';
       this.allyPresetId = 'balanced';
-      this.enemyPresetId = 'enemy_standard';
+      this.enemyPresetId = 'enemy_tier1_goblin';
 
       // ステージ攻略モード管理（null の場合はフリー対戦モード）
       this.currentStage = null;
@@ -374,7 +383,16 @@
       }
       for (const spec of this.prepEnemySpec) {
         this.units.push(
-          createUnit('enemy', spec.role, spec.elem, spec.col, spec.row, this.enemyLevel, this.enemyStatScale)
+          createUnit(
+            'enemy',
+            spec.role,
+            spec.elem,
+            spec.col,
+            spec.row,
+            this.enemyLevel,
+            this.enemyStatScale,
+            spec.monsterId || null
+          )
         );
       }
 
