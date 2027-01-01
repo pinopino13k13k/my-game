@@ -1492,7 +1492,7 @@
       el.codexContent.innerHTML = `
         <div class="formation-guide-banner">
           <strong>👹 敵モンスター図鑑（全20体 ／ TIER 1〜4）</strong><br>
-          <span>人間の6ロールと対になるスキル構成を持つモンスター軍団です。<strong>TIER 1〜3 および TIER 4 の 16・17 は各4属性（🔥火・🌪️風・⚡雷・❄️氷）</strong>、<strong>18〜20 は 🌑闇属性</strong>に固定され、<strong>TIER の数値がそのままコスト（1〜4pt）</strong>になります。<strong>14・15 は大型キャラ（4マス占有・能力2.5倍）</strong>です。</span>
+          <span>人間の6ロールと対になるスキル構成を持つモンスター軍団です。<strong>すべての敵キャラの属性は兵種（ロール）に完全連動</strong>（⚔️剣士=🔥火 ／ 🏹弓兵=🌪️風 ／ 🪄魔導士=⚡雷 ／ 🪓重戦士=❄️氷 ／ 🛡️聖騎士・✝️僧侶=🌑闇）、<strong>TIER の数値がそのままコスト（1〜4pt）</strong>になります。<strong>14・15 は大型キャラ（4マス占有・能力2.5倍）</strong>です。</span>
         </div>
         ${tierSections}
       `;

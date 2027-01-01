@@ -23,11 +23,9 @@
     const mon = monsterId && D.MONSTERS ? D.MONSTERS[monsterId] : null;
     const resolvedRoleId = mon ? mon.role : roleId;
     const role = D.ROLES[resolvedRoleId];
-    // モンスター指定時はそのモンスター固有の固定属性（Tier 1〜3は各4属性、Tier 4は闇属性）を使用
-    // 人間キャラはロール固有属性に固定する
-    const elem = mon
-      ? mon.elem
-      : D.getRoleFixedElem
+    // 自軍・敵軍（モンスター含む）すべて兵種（ロール）の固定属性に完全統一
+    // （剣士=火 / 弓兵=風 / 魔導士=雷 / 重戦士=氷 / 味方聖騎士・僧侶=光 / 敵聖騎士・僧侶=闇）
+    const elem = D.getRoleFixedElem
       ? D.getRoleFixedElem(resolvedRoleId, team)
       : team === 'enemy' && role.defaultElem === 'light'
       ? 'dark'
