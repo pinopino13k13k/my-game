@@ -48,7 +48,8 @@
       tier: mon ? mon.tier : null,
       name: mon ? mon.name : role.name,
       level,
-      cost: role.cost,
+      // モンスターは Tier（1〜4）をそのままコスト数値として扱う
+      cost: mon ? (mon.cost || mon.tier) : role.cost,
       elem,
       col, // 0:後衛, 1:中衛, 2:前衛
       row, // 0:上段, 1:中段, 2:下段

@@ -1793,14 +1793,15 @@
 
       ctx.save();
 
-      // 1. 立体感を支える2重の接地シャドウ（濃い内影＋柔らかい外影）
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
+      // 1. 立体感を支える2重の接地シャドウ（濃い内影＋柔らかい外影・モンスターの体格に合わせて最適化）
+      const footScale = mon ? (mon.shadowScale || 1.0) : 1.0;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
       ctx.beginPath();
-      ctx.ellipse(footX, footY, 64, 22, 0, 0, Math.PI * 2);
+      ctx.ellipse(footX, footY, 64 * footScale, 22 * footScale, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.56)';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.60)';
       ctx.beginPath();
-      ctx.ellipse(footX, footY, 48, 15, 0, 0, Math.PI * 2);
+      ctx.ellipse(footX, footY, 48 * footScale, 15 * footScale, 0, 0, Math.PI * 2);
       ctx.fill();
 
       // 2. 陣営＆属性リング（自軍：鮮やか属性リング、敵軍：深紅の外周＋属性リングで一目判別）
@@ -1808,14 +1809,14 @@
         ctx.strokeStyle = 'rgba(244, 63, 94, 0.88)';
         ctx.lineWidth = 3.8;
         ctx.beginPath();
-        ctx.ellipse(base.x, base.y + 10, 66, 23, 0, 0, Math.PI * 2);
+        ctx.ellipse(base.x, base.y + 10, 66 * footScale, 23 * footScale, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.strokeStyle = elem.color;
       ctx.lineWidth = 3.4;
       ctx.globalAlpha = 0.90;
       ctx.beginPath();
-      ctx.ellipse(base.x, base.y + 10, 56, 19, 0, 0, Math.PI * 2);
+      ctx.ellipse(base.x, base.y + 10, 56 * footScale, 19 * footScale, 0, 0, Math.PI * 2);
       ctx.stroke();
       ctx.globalAlpha = 1;
 
@@ -1824,7 +1825,7 @@
         ctx.strokeStyle = '#f43f5e';
         ctx.lineWidth = 4.5;
         ctx.beginPath();
-        ctx.ellipse(base.x, base.y + 10, 74, 27, 0, 0, Math.PI * 2);
+        ctx.ellipse(base.x, base.y + 10, 74 * footScale, 27 * footScale, 0, 0, Math.PI * 2);
         ctx.stroke();
       }
 
@@ -1835,7 +1836,7 @@
           : this.charImages[unit.roleId];
       ctx.save();
       ctx.translate(footX, footY);
-      // キャラの向き（自軍は左向き・敵モンスターは素材ごとの自然な向きを補正して常に右向き＝味方側を向く）
+      // キャラの向き（自軍は左向き・敵モンスターは全20体右向き高精細PNGをそのまま描画）
       const facing = isAlly ? -1 : mon ? (mon.faceFlip || 1) : 1;
       const atkZoom = unit.animAttack > 0 ? 1 + Math.sin(unit.animAttack * Math.PI) * 0.08 : 1;
       ctx.scale(facing * breathScaleX * atkZoom, breathScaleY * atkZoom);
@@ -1845,12 +1846,15 @@
         const drawH = charH;
         const drawW = drawH * aspect;
 
-        // 立体的な縁取りドロップシャドウ＋被弾フラッシュ（モンスターは鮮明な質感のまま深紅影を落とす）
+        // 拡大・縮小してもぼやけない高品質補間＋立体的な縁取りドロップシャドウ
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+
         if (unit.animHit > 0.25) {
           ctx.filter = 'brightness(2.3) saturate(0.4)';
         } else if (!isAlly) {
           ctx.filter = mon
-            ? 'contrast(1.06) drop-shadow(0px 4px 6px rgba(45, 6, 20, 0.78))'
+            ? 'contrast(1.05) saturate(1.04) drop-shadow(0px 6px 6px rgba(18, 6, 24, 0.78))'
             : 'brightness(0.90) contrast(1.08) drop-shadow(0px 4px 5px rgba(80, 10, 28, 0.72))';
         } else {
           ctx.filter = 'drop-shadow(0px 4px 5px rgba(5, 12, 30, 0.68))';

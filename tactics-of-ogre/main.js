@@ -611,7 +611,7 @@
       const activeSkill = engine.getUnitSkill(unit);
 
       el.inspectorHeading.textContent = mon
-        ? `${elem.icon} ${unit.name}（${tierInfo ? tierInfo.badge : ''}）`
+        ? `${elem.icon} ${unit.name}（${tierInfo ? tierInfo.badge : ''}・コスト${unit.cost}）`
         : `${elem.icon} ${unit.name}（コスト${unit.cost}）`;
 
       const statusChips = Object.keys(unit.statuses)
@@ -1457,7 +1457,7 @@
                     <div style="flex:1; min-width:0;">
                       <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; flex-wrap:wrap;">
                         <strong style="font-size:0.92rem; color:#f8fafc;">${m.num}. ${m.name}</strong>
-                        <span class="monster-tier-badge" style="color:${tInfo.color}; border-color:${tInfo.color}66;">${tInfo.badge}</span>
+                        <span class="monster-tier-badge" style="color:${tInfo.color}; border-color:${tInfo.color}66;">${tInfo.badge} / コスト${m.cost}</span>
                       </div>
                       <div class="monster-badges">
                         <span class="monster-elem-pill" style="color:${e.color}; border-color:${e.color}66;">${e.icon} ${e.name}属性</span>
@@ -1486,7 +1486,7 @@
       el.codexContent.innerHTML = `
         <div class="formation-guide-banner">
           <strong>👹 敵モンスター図鑑（全20体 ／ TIER 1〜4）</strong><br>
-          <span>人間の6ロールと対になるスキル構成を持つモンスター軍団です。<strong>TIER 1〜3 は各4属性（🔥火・🌪️風・⚡雷・❄️氷）</strong>、<strong>TIER 4（幹部・ボス）はすべて 🌑闇属性</strong>に固定されています。</span>
+          <span>人間の6ロールと対になるスキル構成を持つモンスター軍団です。<strong>TIER 1〜3 は各4属性（🔥火・🌪️風・⚡雷・❄️氷）</strong>、<strong>TIER 4（幹部・ボス）はすべて 🌑闇属性</strong>に固定され、<strong>TIER の数値がそのままコスト（1〜4pt）</strong>になります。</span>
         </div>
         ${tierSections}
       `;
