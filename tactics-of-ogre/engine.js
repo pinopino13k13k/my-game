@@ -39,6 +39,10 @@
     const defMult = (statScale && statScale.def ? statScale.def : 1) * (mMult && mMult.def ? mMult.def : 1);
     const spdMult = (statScale && statScale.spd ? statScale.spd : 1) * (mMult && mMult.spd ? mMult.spd : 1);
     const maxHp = Math.max(40, Math.round(role.hp * hpMult));
+    const tileSpan = mon && mon.tileSpan ? mon.tileSpan : 1;
+    // 大型4マス（tileSpan=2）はアンカー(col, row)が必ず [1..2]×[0..1] に収まるよう安全クランプ
+    const safeCol = tileSpan === 2 ? Math.max(1, Math.min(2, col)) : col;
+    const safeRow = tileSpan === 2 ? Math.max(0, Math.min(1, row)) : row;
 
     return {
       id,
@@ -46,16 +50,17 @@
       roleId: resolvedRoleId,
       monsterId: mon ? mon.id : null,
       tier: mon ? mon.tier : null,
+      tileSpan, // 1: 通常1マス / 2: 大型2×2＝4マス占有
       name: mon ? mon.name : role.name,
       level,
       // モンスターは Tier（1〜4）をそのままコスト数値として扱う
       cost: mon ? (mon.cost || mon.tier) : role.cost,
       elem,
-      col, // 0:後衛, 1:中衛, 2:前衛
-      row, // 0:上段, 1:中段, 2:下段
+      col: safeCol, // 0:後衛, 1:中衛, 2:前衛（大型は最前列側）
+      row: safeRow, // 0:上段, 1:中段, 2:下段（大型は上段側）
       // スライド移動アニメーション用の描画座標（論理グリッド座標）
-      visualCol: col,
-      visualRow: row,
+      visualCol: safeCol,
+      visualRow: safeRow,
       maxHp,
       hp: maxHp,
       baseAtk: Math.max(8, Math.round(role.atk * atkMult)),
@@ -170,10 +175,30 @@
       return this.units.filter((u) => u.team === team && (!aliveOnly || u.alive));
     }
 
+    /**
+     * ユニットが占有している全タイル座標を返す（通常1マス／大型2×2＝4マス）
+     */
+    getUnitTiles(unit) {
+      if (unit && unit.tileSpan === 2) {
+        return [
+          { col: unit.col,     row: unit.row },
+          { col: unit.col - 1, row: unit.row },
+          { col: unit.col,     row: unit.row + 1 },
+          { col: unit.col - 1, row: unit.row + 1 }
+        ];
+      }
+      return unit ? [{ col: unit.col, row: unit.row }] : [];
+    }
+
     getUnitAt(team, col, row, aliveOnly = true) {
-      return this.units.find(
-        (u) => u.team === team && u.col === col && u.row === row && (!aliveOnly || u.alive)
-      ) || null;
+      return (
+        this.units.find(
+          (u) =>
+            u.team === team &&
+            (!aliveOnly || u.alive) &&
+            this.getUnitTiles(u).some((t) => t.col === col && t.row === row)
+        ) || null
+      );
     }
 
     getTeamCost(team) {
@@ -533,7 +558,7 @@
       const movedUnits = [];
 
       const alive = () => this.getTeamUnits(team, true);
-      const countCol = (c) => alive().filter((u) => u.col === c).length;
+      const countCol = (c) => alive().filter((u) => this.getUnitTiles(u).some((t) => t.col === c)).length;
 
       // ルール1：前衛(col=2)の生存数が0なら、前衛が埋まるまで全体を1列前へ進める
       let guardLoop = 0;
@@ -586,12 +611,15 @@
      */
     evaluateTeamFormation(team) {
       const alive = this.getTeamUnits(team, true);
-      const hasAt = (c, r) => alive.some((u) => u.col === c && u.row === r);
+      const hasAt = (c, r) =>
+        alive.some((u) => this.getUnitTiles(u).some((t) => t.col === c && t.row === r));
       const colCount = [0, 0, 0];
       const rowCount = [0, 0, 0];
       for (const u of alive) {
-        colCount[u.col]++;
-        rowCount[u.row]++;
+        for (const t of this.getUnitTiles(u)) {
+          if (t.col >= 0 && t.col <= 2) colCount[t.col]++;
+          if (t.row >= 0 && t.row <= 2) rowCount[t.row]++;
+        }
       }
 
       // 1. ファランクス：前衛3体
@@ -977,25 +1005,32 @@
         if (t) targets = [t];
         isSingleAttack = true;
       } else if (skill.targetType === 'col_pierce') {
-        // 聖騎士中衛：対象と同じ縦列（同col）最大2体貫通
+        // 聖騎士中衛：対象と同じ縦列（同col）最大2体貫通（大型4マスの占有列も判定）
         const primary = this._selectTarget(actor, null, false);
         if (primary) {
-          const sameCol = enemies.filter((e) => e.col === primary.col && e.id !== primary.id);
+          const sameCol = enemies.filter(
+            (e) => e.id !== primary.id && this.getUnitTiles(e).some((t) => t.col === primary.col)
+          );
           sameCol.sort((a, b) => Math.abs(a.row - primary.row) - Math.abs(b.row - primary.row));
           targets = [primary, ...sameCol.slice(0, 1)];
         }
       } else if (skill.targetType === 'row_pierce') {
-        // 弓兵後衛：対象と同じ横一列（同row）を貫通
+        // 弓兵後衛：対象と同じ横一列（同row）を貫通（大型4マスの占有行も判定・同一対象は重複ヒットしない）
         const primary = this._selectTarget(actor, null, false);
         if (primary) {
-          targets = enemies.filter((e) => e.row === primary.row).sort((a, b) => b.col - a.col);
+          targets = enemies
+            .filter((e) => this.getUnitTiles(e).some((t) => t.row === primary.row))
+            .sort((a, b) => b.col - a.col);
         }
       } else if (skill.targetType === 'cross_aoe') {
-        // 大魔導士前衛：対象と十字隣接マス
+        // 大魔導士前衛：対象と十字隣接マス（大型4マスは4マスのいずれかが範囲内なら対象）
         const primary = this._selectTarget(actor, null, false);
         if (primary) {
-          targets = enemies.filter(
-            (e) => Math.abs(e.col - primary.col) + Math.abs(e.row - primary.row) <= 1
+          const pTiles = this.getUnitTiles(primary);
+          targets = enemies.filter((e) =>
+            this.getUnitTiles(e).some((et) =>
+              pTiles.some((pt) => Math.abs(et.col - pt.col) + Math.abs(et.row - pt.row) <= 1)
+            )
           );
         }
       } else if (skill.targetType === 'random_two') {

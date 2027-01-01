@@ -621,11 +621,16 @@
         })
         .join(' ');
 
-      // 固有属性＆相性・耐性ボックス（自軍・敵軍ともにロール固定属性）
+      // 固有属性＆相性・耐性ボックス（自軍・敵軍ともにロール固定属性／大型4マス表示）
+      const largeBadgeHtml =
+        unit.tileSpan === 2
+          ? `<div class="monster-large-pill" style="margin-top:4px;">🦖 大型4マス占有・能力通常比2.5倍</div>`
+          : '';
       const elemTraitBox = `
         <div class="fixed-elem-box" style="border-color:${elem.color}66;">
           <strong style="color:${elem.color};">🔒 役割固定属性：${elem.icon} ${elem.name}属性</strong>
           <div class="panel-hint" style="color:#e2e8f0; margin-top:2px;">${elem.trait || ''}</div>
+          ${largeBadgeHtml}
         </div>
       `;
 
@@ -1462,6 +1467,7 @@
                       <div class="monster-badges">
                         <span class="monster-elem-pill" style="color:${e.color}; border-color:${e.color}66;">${e.icon} ${e.name}属性</span>
                         <span class="monster-role-pill">対ロール：${r.jobIcon || ''} ${r.name}</span>
+                        ${m.tileSpan === 2 ? '<span class="monster-large-pill">🦖 大型4マス・能力2.5倍</span>' : ''}
                       </div>
                       <div style="font-size:0.74rem; color:#cbd5e1; margin-top:4px; line-height:1.4;">${m.note}</div>
                     </div>
@@ -1486,7 +1492,7 @@
       el.codexContent.innerHTML = `
         <div class="formation-guide-banner">
           <strong>👹 敵モンスター図鑑（全20体 ／ TIER 1〜4）</strong><br>
-          <span>人間の6ロールと対になるスキル構成を持つモンスター軍団です。<strong>TIER 1〜3 は各4属性（🔥火・🌪️風・⚡雷・❄️氷）</strong>、<strong>TIER 4（幹部・ボス）はすべて 🌑闇属性</strong>に固定され、<strong>TIER の数値がそのままコスト（1〜4pt）</strong>になります。</span>
+          <span>人間の6ロールと対になるスキル構成を持つモンスター軍団です。<strong>TIER 1〜3 および TIER 4 の 16・17 は各4属性（🔥火・🌪️風・⚡雷・❄️氷）</strong>、<strong>18〜20 は 🌑闇属性</strong>に固定され、<strong>TIER の数値がそのままコスト（1〜4pt）</strong>になります。<strong>14・15 は大型キャラ（4マス占有・能力2.5倍）</strong>です。</span>
         </div>
         ${tierSections}
       `;

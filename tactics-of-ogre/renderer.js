@@ -191,10 +191,14 @@
 
     /**
      * ユニットの現在位置（スライド補間済み）を画面座標へ変換
+     * 大型4マス（tileSpan=2）は占有する 2×2 マスのちょうど中央へ配置する
      */
     unitToScreen(unit) {
-      const gx = unit.team === 'enemy' ? unit.visualCol : BOARD_MAX_GX - unit.visualCol;
-      return this.isoToScreen(gx, unit.visualRow);
+      const span = unit.tileSpan || 1;
+      const colCenter = span === 2 ? unit.visualCol - 0.5 : unit.visualCol;
+      const rowCenter = span === 2 ? unit.visualRow + 0.5 : unit.visualRow;
+      const gx = unit.team === 'enemy' ? colCenter : BOARD_MAX_GX - colCenter;
+      return this.isoToScreen(gx, rowCenter);
     }
 
     /**
@@ -211,11 +215,15 @@
 
         for (const item of alive) {
           const { unit, pos } = item;
+          const isLarge = unit.tileSpan === 2;
+          const halfW = isLarge ? 124 : 76;
+          const topH = isLarge ? 320 : 245;
+          const botH = isLarge ? 34 : 22;
           if (
-            lx >= pos.x - 76 &&
-            lx <= pos.x + 76 &&
-            ly >= pos.y - 245 &&
-            ly <= pos.y + 22
+            lx >= pos.x - halfW &&
+            lx <= pos.x + halfW &&
+            ly >= pos.y - topH &&
+            ly <= pos.y + botH
           ) {
             return { team: unit.team, col: unit.col, row: unit.row };
           }
@@ -1273,19 +1281,55 @@
       }
       tiles.sort((a, b) => a.y - b.y);
 
+      const selectedUnit =
+        this.selectedTile && engine.getUnitAt
+          ? engine.getUnitAt(this.selectedTile.team, this.selectedTile.col, this.selectedTile.row, true)
+          : null;
+      const hoverUnit =
+        this.hoverTile && engine.getUnitAt
+          ? engine.getUnitAt(this.hoverTile.team, this.hoverTile.col, this.hoverTile.row, true)
+          : null;
+
       for (const tile of tiles) {
-        const isSelected =
-          this.selectedTile &&
-          this.selectedTile.team === tile.team &&
-          this.selectedTile.col === tile.col &&
-          this.selectedTile.row === tile.row;
-        const isHover =
-          this.hoverTile &&
-          this.hoverTile.team === tile.team &&
-          this.hoverTile.col === tile.col &&
-          this.hoverTile.row === tile.row;
+        const tileUnit = engine.getUnitAt ? engine.getUnitAt(tile.team, tile.col, tile.row, true) : null;
+        const isSelected = Boolean(
+          (this.selectedTile &&
+            this.selectedTile.team === tile.team &&
+            this.selectedTile.col === tile.col &&
+            this.selectedTile.row === tile.row) ||
+            (selectedUnit && selectedUnit.tileSpan === 2 && tileUnit && tileUnit.id === selectedUnit.id)
+        );
+        const isHover = Boolean(
+          (this.hoverTile &&
+            this.hoverTile.team === tile.team &&
+            this.hoverTile.col === tile.col &&
+            this.hoverTile.row === tile.row) ||
+            (hoverUnit && hoverUnit.tileSpan === 2 && tileUnit && tileUnit.id === hoverUnit.id)
+        );
 
         this._drawIsoTile(ctx, tile, isSelected, isHover, engine.phase === 'prep');
+      }
+
+      // 大型4マスモンスター（tileSpan=2）が占有する 2×2 エリアを黄金の連結フレームで強調
+      const largeUnits = engine.units.filter((u) => u.alive && u.tileSpan === 2);
+      for (const lu of largeUnits) {
+        const cCenter = this.unitToScreen(lu);
+        const halfW = TILE_W - 8;
+        const halfH = TILE_H - 3;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cCenter.x, cCenter.y - halfH);
+        ctx.lineTo(cCenter.x + halfW, cCenter.y);
+        ctx.lineTo(cCenter.x, cCenter.y + halfH);
+        ctx.lineTo(cCenter.x - halfW, cCenter.y);
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.10)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(251, 146, 60, 0.85)';
+        ctx.lineWidth = 3.2;
+        ctx.setLineDash([10, 6]);
+        ctx.stroke();
+        ctx.restore();
       }
 
       // 列ラベル（敵軍：後・中・前 ｜ 自軍：前・中・後）を左下辺に沿って切れない位置へくっきり表示
@@ -1870,14 +1914,15 @@
       ctx.restore();
 
       // 4. ユニット上部のアイコン表示（枠なし・アイコンのみ）＆細い体力ゲージ・WTバー
-      const barW = 78;
+      const isLarge = unit.tileSpan === 2;
+      const barW = isLarge ? 112 : 78;
       const barX = base.x - barW / 2;
-      const barY = Math.max(36, base.y - charH - 8);
+      const barY = Math.max(40, base.y - charH - 8);
 
       // 属性アイコン ＋ 職業アイコンのみ（背景ボックスなしのすっきり表示＋視認用シャドウ）
-      const iconY = Math.max(24, barY - 6);
+      const iconY = Math.max(26, barY - 6);
       ctx.save();
-      ctx.font = '700 24px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+      ctx.font = `700 ${isLarge ? 28 : 24}px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif`;
       ctx.textAlign = 'center';
       ctx.shadowColor = 'rgba(0, 0, 0, 0.92)';
       ctx.shadowBlur = 6;
@@ -1888,13 +1933,13 @@
       ctx.restore();
 
       // 体力（HP）ゲージ（シャープな細身デザイン・陣営カラー極細枠）
-      const hpH = 6;
+      const hpH = isLarge ? 7 : 6;
       ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
       ctx.fillRect(barX, barY, barW, hpH);
       const hpRatio = Math.max(0, Math.min(1, unit.hp / unit.maxHp));
       ctx.fillStyle = hpRatio > 0.5 ? '#22c55e' : hpRatio > 0.25 ? '#eab308' : '#ef4444';
       ctx.fillRect(barX + 1, barY + 1, (barW - 2) * hpRatio, hpH - 2);
-      ctx.strokeStyle = isAlly ? 'rgba(56, 189, 248, 0.65)' : 'rgba(251, 113, 133, 0.78)';
+      ctx.strokeStyle = isAlly ? 'rgba(56, 189, 248, 0.65)' : isLarge ? 'rgba(251, 146, 60, 0.92)' : 'rgba(251, 113, 133, 0.78)';
       ctx.lineWidth = 1;
       ctx.strokeRect(barX, barY, barW, hpH);
 
@@ -1907,7 +1952,7 @@
 
       // WT（ATB行動）バー（さらに細いシャープなゲージ）
       const wtY = barY + hpH + 1.5;
-      const wtH = 3.5;
+      const wtH = isLarge ? 4 : 3.5;
       ctx.fillStyle = 'rgba(2, 6, 23, 0.92)';
       ctx.fillRect(barX, wtY, barW, wtH);
       const atbRatio = Math.max(0, Math.min(1, unit.atb / 100));
@@ -1937,12 +1982,16 @@
         ctx.fillText(buffIcons, barX - 20, barY + 8);
       }
 
-      // 選択中のキャラには頭上にわかりやすくマーカーを表示（画面上端で切れないようクランプ）
-      const isUnitSelected =
+      // 選択中のキャラには頭上にわかりやすくマーカーを表示（大型4マスはどのマス選択時でも強調）
+      const isUnitSelected = Boolean(
         this.selectedTile &&
-        this.selectedTile.team === unit.team &&
-        this.selectedTile.col === unit.col &&
-        this.selectedTile.row === unit.row;
+          this.selectedTile.team === unit.team &&
+          (engine.getUnitTiles
+            ? engine.getUnitTiles(unit).some(
+                (t) => t.col === this.selectedTile.col && t.row === this.selectedTile.row
+              )
+            : this.selectedTile.col === unit.col && this.selectedTile.row === unit.row)
+      );
       if (isUnitSelected) {
         const bounce = Math.sin(this.clock * 7) * 4;
         const tagY = Math.max(30, iconY - 26 + bounce);
