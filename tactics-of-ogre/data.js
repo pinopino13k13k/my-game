@@ -26,6 +26,7 @@
     ENEMY_TAROT_TELEGRAPH: 1.5, // 敵タロット発動前の予兆秒数
     MONSTER_TAROT_CASTERS: ['mon_10', 'mon_17', 'mon_18'], // モンスター軍でタロット発動可能な術師ユニット
     MONSTER_FORBIDDEN_TAROTS: ['sun'], // モンスター軍が使用不可のタロット（THE SUN除外）
+    ENEMY_STAT_MULT: 1.1, // 敵全体の基礎ステータス倍率（難易度調整：1.1x）
     SPEED_CYCLE: [0.25, 0.5, 1, 1.5, 2]
   };
 
@@ -772,13 +773,13 @@
   const MONSTER_TIERS = {
     1: { tier: 1, cost: 1, name: 'TIER 1（コスト1）：ゴブリン＆軽装斥候部隊', badge: 'TIER 1', color: '#4ade80', note: 'コスト1pt・軽装・高回転の斥候と魔狼（属性は兵種固定）' },
     2: { tier: 2, cost: 2, name: 'TIER 2（コスト2）：オーク主力歩兵部隊',     badge: 'TIER 2', color: '#38bdf8', note: 'コスト2pt・攻防バランスの整った主力歩兵＆呪術師（属性は兵種固定）' },
-    3: { tier: 3, cost: 3, name: 'TIER 3（コスト3）：大型・重量級部隊',       badge: 'TIER 3', color: '#fb923c', note: 'コスト3pt・14/15は4マス占有＆能力2.5倍の超大型戦力（属性は兵種固定）' },
+    3: { tier: 3, cost: 3, name: 'TIER 3（コスト3）：大型・重量級部隊',       badge: 'TIER 3', color: '#fb923c', note: 'コスト3pt・14/15は4マス占有＆能力3.0倍の超大型戦力（属性は兵種固定）' },
     4: { tier: 4, cost: 4, name: 'TIER 4（コスト4）：魔法・幹部・ボス部隊',   badge: 'TIER 4', color: '#c084fc', note: 'コスト4pt・最強の暗黒幹部＆魔王軍（属性は兵種固定）' }
   };
 
   // 敵モンスター20体マスター定義（人間6ロールと役割が対になる設計・Tier=コスト・全透過PNG右向き高精細）
   // すべての敵キャラ属性は兵種（ロール）固定：剣士=火 / 弓兵=風 / 魔導士=雷 / 重戦士=氷 / 聖騎士・僧侶=闇
-  // tileSpan: 2 の大型モンスター（14・15）は 2×2＝4マスを占有し、能力も通常サイズの 2.5 倍
+  // tileSpan: 2 の大型モンスター（14・15）は 2×2＝4マスを占有し、能力も通常サイズの 3.0 倍
   const MONSTERS = {
     // --- TIER 1（コスト1）: ゴブリン＆軽装斥候部隊 ---
     mon_01: {
@@ -854,7 +855,7 @@
       note: '邪悪な骨杖と闇の呪術で味方を癒し鼓舞する祈祷師（対ロール：僧侶／🌑闇）'
     },
 
-    // --- TIER 3（コスト3）: 大型・重量級部隊（14・15は4マス大型＆能力2.5倍） ---
+    // --- TIER 3（コスト3）: 大型・重量級部隊（14・15は4マス大型＆能力3.0倍） ---
     mon_11: {
       id: 'mon_11', num: '11', name: 'オーガ棍棒兵', enName: 'Ogre Mauler',
       tier: 3, cost: 3, role: 'blader', elem: 'fire', tileSpan: 1,
@@ -880,15 +881,15 @@
       id: 'mon_14', num: '14', name: 'バトル・トロール', enName: 'Battle Troll',
       tier: 3, cost: 3, role: 'paladin', elem: 'dark', tileSpan: 2,
       sprite: './assets/mon-14.png', faceFlip: 1, heightPx: 306, shadowScale: 1.72,
-      statMult: { hp: 2.5, atk: 2.5, def: 2.5, spd: 0.92 },
-      note: '【大型4マス・能力2.5倍】闇の巨鎚と圧巻の巨体で前線を支配する巨人（対ロール：聖騎士／🌑闇）'
+      statMult: { hp: 3.0, atk: 3.0, def: 3.0, spd: 0.92 },
+      note: '【大型4マス・能力3.0倍】闇の巨鎚と圧巻の巨体で前線を支配する巨人（対ロール：聖騎士／🌑闇）'
     },
     mon_15: {
       id: 'mon_15', num: '15', name: '装甲突撃獣', enName: 'Armored War Beast',
       tier: 3, cost: 3, role: 'knight', elem: 'ice', tileSpan: 2,
       sprite: './assets/mon-15.png', faceFlip: 1, heightPx: 282, shadowScale: 1.88,
-      statMult: { hp: 2.5, atk: 2.5, def: 2.5, spd: 0.90 },
-      note: '【大型4マス・能力2.5倍】ゴブリン兵を乗せた鋼鉄巨獣。鉄壁の耐久と突撃力（対ロール：重戦士／❄️氷）'
+      statMult: { hp: 3.0, atk: 3.0, def: 3.0, spd: 0.90 },
+      note: '【大型4マス・能力3.0倍】ゴブリン兵を乗せた鋼鉄巨獣。鉄壁の耐久と突撃力（対ロール：重戦士／❄️氷）'
     },
 
     // --- TIER 4（コスト4）: 魔法・幹部・ボス部隊 ---
@@ -972,7 +973,7 @@
       id: 'enemy_tier3_heavy',
       faction: 'monster',
       name: 'TIER 3 巨人バトル・トロール軍団 (大型4マス＋3体)',
-      desc: '4マス占有・能力2.5倍のバトル・トロールとオーガ・魔獣使い剣士の重量級パーティ',
+      desc: '4マス占有・能力3.0倍のバトル・トロールとオーガ・魔獣使い剣士の重量級パーティ',
       tactic: 'balanced',
       units: [
         { monsterId: 'mon_14', role: 'paladin', elem: 'dark', col: 2, row: 0 },
@@ -985,7 +986,7 @@
       id: 'enemy_tier3_beast',
       faction: 'monster',
       name: 'TIER 3 装甲突撃獣・重装突貫隊 (大型4マス＋3体)',
-      desc: '4マス占有・能力2.5倍の装甲突撃獣とオーク呪術師(10)・魔獣使いの鉄壁布陣',
+      desc: '4マス占有・能力3.0倍の装甲突撃獣とオーク呪術師(10)・魔獣使いの鉄壁布陣',
       tactic: 'balanced',
       units: [
         { monsterId: 'mon_15', role: 'knight', elem: 'ice',  col: 2, row: 1 },
@@ -1063,7 +1064,8 @@
     { id: 'castle',    name: '🏰 城内', desc: 'ステンドグラスと松明が照らす王宮の大広間' }
   ];
 
-  // ステージ攻略モード（全5ステージ：全5戦場・モンスター軍と人間騎士団が段階的に登場・作戦「バランス」固定）
+  // ステージ攻略モード（全6ステージ：全5戦場・モンスター軍と人間騎士団が段階的に登場・作戦「バランス」固定）
+  // ※敵全体は RULES.ENEMY_STAT_MULT (1.1x) で底上げされ、大型4マスユニット(14/15)は通常比 3.0x となります
   const CAMPAIGN_STAGES = [
     {
       id: 'stage_1',
@@ -1071,7 +1073,7 @@
       faction: 'monster',
       name: 'STAGE 1',
       title: '緑風の街道・ゴブリン斥候隊',
-      difficulty: '★☆☆☆☆ 入門',
+      difficulty: '★☆☆☆☆☆ 入門',
       stageBg: 'grassland',
       enemyLevel: 1,
       statScale: { hp: 0.82, atk: 0.82, def: 0.82, spd: 0.90 },
@@ -1091,7 +1093,7 @@
       faction: 'monster',
       name: 'STAGE 2',
       title: '白波の入り江・オーク正規軍',
-      difficulty: '★★☆☆☆ 初級',
+      difficulty: '★★☆☆☆☆ 初級',
       stageBg: 'seaside',
       enemyLevel: 2,
       statScale: { hp: 0.88, atk: 0.88, def: 0.88, spd: 0.95 },
@@ -1112,7 +1114,7 @@
       faction: 'human',
       name: 'STAGE 3',
       title: '夕暮れの城下町・黒翼の傭兵騎士団',
-      difficulty: '★★★☆☆ 中級',
+      difficulty: '★★★☆☆☆ 中級',
       stageBg: 'town',
       enemyLevel: 3,
       statScale: { hp: 0.95, atk: 0.94, def: 0.94, spd: 0.98 },
@@ -1133,13 +1135,13 @@
       faction: 'monster',
       name: 'STAGE 4',
       title: '蒼嶺の関所・装甲突撃獣とオーガ軍団',
-      difficulty: '★★★★☆ 上級',
+      difficulty: '★★★★☆☆ 上級',
       stageBg: 'mountain',
       enemyLevel: 4,
       statScale: { hp: 0.92, atk: 0.90, def: 0.88, spd: 0.98 },
       tarotCooldown: 5.8,
       tactic: 'balanced',
-      desc: '4マス占有・能力2.5倍の「装甲突撃獣(15)」が登場！後衛のオーク呪術師(10)を狙撃してタロットを封じよう。',
+      desc: '4マス占有・能力3.0倍の「装甲突撃獣(15)」が登場！後衛のオーク呪術師(10)を狙撃してタロットを封じよう。',
       units: [
         { monsterId: 'mon_15', role: 'knight', elem: 'ice',  col: 2, row: 1 },
         { monsterId: 'mon_11', role: 'blader', elem: 'fire', col: 2, row: 0 },
@@ -1150,22 +1152,45 @@
     {
       id: 'stage_5',
       number: 5,
-      faction: 'monster',
+      faction: 'human',
       name: 'STAGE 5',
-      title: '王宮の玉座・冥王と巨人の近衛軍',
-      difficulty: '★★★★★ 最終決戦',
+      title: '王宮の回廊・暗黒精鋭騎士団',
+      difficulty: '★★★★★☆ 最上級',
       stageBg: 'castle',
       enemyLevel: 5,
-      statScale: { hp: 0.98, atk: 0.96, def: 0.94, spd: 1.02 },
-      tarotCooldown: 4.8,
+      statScale: { hp: 0.98, atk: 0.96, def: 0.95, spd: 1.00 },
+      tarotCooldown: 5.2,
       tactic: 'balanced',
-      desc: '4マス大型「バトル・トロール(14)」と冥王(20)・闇の神官(18)・ネクロマンサー(17)が待つ最終決戦！',
+      desc: '【人間編成】ファランクスを組む暗黒精鋭騎士団6体！鉄壁の前衛3枚と全タロットの波状攻撃を突破せよ。',
+      units: [
+        { role: 'paladin', elem: 'dark',      col: 2, row: 0 },
+        { role: 'knight',  elem: 'ice',       col: 2, row: 1 },
+        { role: 'paladin', elem: 'dark',      col: 2, row: 2 },
+        { role: 'priest',  elem: 'dark',      col: 1, row: 1 },
+        { role: 'archer',  elem: 'wind',      col: 0, row: 0 },
+        { role: 'wizard',  elem: 'lightning', col: 0, row: 2 }
+      ]
+    },
+    {
+      id: 'stage_6',
+      number: 6,
+      faction: 'monster',
+      name: 'STAGE 6',
+      title: '王宮の玉座・冥王と巨人の最終決戦',
+      difficulty: '★★★★★★ 最終決戦',
+      stageBg: 'castle',
+      enemyLevel: 6,
+      statScale: { hp: 1.02, atk: 1.00, def: 0.98, spd: 1.03 },
+      tarotCooldown: 4.5,
+      tactic: 'balanced',
+      desc: '4マス大型・能力3.0倍の「バトル・トロール(14)」と冥王(20)・闇の神官(18)・ネクロマンサー(17)ら6体が全9マスを埋め尽くす最終決戦！',
       units: [
         { monsterId: 'mon_14', role: 'paladin', elem: 'dark',      col: 2, row: 0 },
         { monsterId: 'mon_20', role: 'paladin', elem: 'dark',      col: 2, row: 2 },
         { monsterId: 'mon_18', role: 'priest',  elem: 'dark',      col: 1, row: 2 },
         { monsterId: 'mon_16', role: 'archer',  elem: 'wind',      col: 0, row: 0 },
-        { monsterId: 'mon_17', role: 'wizard',  elem: 'lightning', col: 0, row: 2 }
+        { monsterId: 'mon_17', role: 'wizard',  elem: 'lightning', col: 0, row: 1 },
+        { monsterId: 'mon_16', role: 'archer',  elem: 'wind',      col: 0, row: 2 }
       ]
     }
   ];

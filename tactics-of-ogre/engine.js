@@ -32,10 +32,12 @@
       : role.defaultElem;
     const id = `${team}_${unitIdCounter++}`;
     const mMult = mon && mon.statMult ? mon.statMult : null;
-    const hpMult = (statScale && statScale.hp ? statScale.hp : 1) * (mMult && mMult.hp ? mMult.hp : 1);
-    const atkMult = (statScale && statScale.atk ? statScale.atk : 1) * (mMult && mMult.atk ? mMult.atk : 1);
-    const defMult = (statScale && statScale.def ? statScale.def : 1) * (mMult && mMult.def ? mMult.def : 1);
-    const spdMult = (statScale && statScale.spd ? statScale.spd : 1) * (mMult && mMult.spd ? mMult.spd : 1);
+    // 敵全体へ難易度補正倍率（1.1倍）を適用（大型ユニット3.0倍等とも乗算される）
+    const enemyBoost = team === 'enemy' ? (D.RULES.ENEMY_STAT_MULT || 1.1) : 1;
+    const hpMult = (statScale && statScale.hp ? statScale.hp : 1) * (mMult && mMult.hp ? mMult.hp : 1) * enemyBoost;
+    const atkMult = (statScale && statScale.atk ? statScale.atk : 1) * (mMult && mMult.atk ? mMult.atk : 1) * enemyBoost;
+    const defMult = (statScale && statScale.def ? statScale.def : 1) * (mMult && mMult.def ? mMult.def : 1) * enemyBoost;
+    const spdMult = (statScale && statScale.spd ? statScale.spd : 1) * (mMult && mMult.spd ? mMult.spd : 1) * enemyBoost;
     const maxHp = Math.max(40, Math.round(role.hp * hpMult));
     const tileSpan = mon && mon.tileSpan ? mon.tileSpan : 1;
     // 大型4マス（tileSpan=2）はアンカー(col, row)が必ず [1..2]×[0..1] に収まるよう安全クランプ
@@ -326,7 +328,7 @@
     }
 
     /**
-     * キャンペーンステージ（1〜5）を読み込む
+     * キャンペーンステージ（1〜6）を読み込む
      */
     loadCampaignStage(stageNumber) {
       const st = D.CAMPAIGN_STAGES.find((s) => s.number === stageNumber) || D.CAMPAIGN_STAGES[0];

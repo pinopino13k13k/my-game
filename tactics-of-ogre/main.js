@@ -645,7 +645,7 @@
       // 固有属性＆相性・耐性ボックス（自軍・敵軍ともにロール固定属性／大型4マス表示）
       const largeBadgeHtml =
         unit.tileSpan === 2
-          ? `<div class="monster-large-pill" style="margin-top:4px;">🦖 大型4マス占有・能力通常比2.5倍</div>`
+          ? `<div class="monster-large-pill" style="margin-top:4px;">🦖 大型4マス占有・能力通常比3.0倍</div>`
           : '';
       const elemTraitBox = `
         <div class="fixed-elem-box" style="border-color:${elem.color}66;">
@@ -1511,7 +1511,7 @@
                       <div class="monster-badges">
                         <span class="monster-elem-pill" style="color:${e.color}; border-color:${e.color}66;">${e.icon} ${e.name}属性</span>
                         <span class="monster-role-pill">対ロール：${r.jobIcon || ''} ${r.name}</span>
-                        ${m.tileSpan === 2 ? '<span class="monster-large-pill">🦖 大型4マス・能力2.5倍</span>' : ''}
+                        ${m.tileSpan === 2 ? '<span class="monster-large-pill">🦖 大型4マス・能力3.0倍</span>' : ''}
                       </div>
                       <div style="font-size:0.74rem; color:#cbd5e1; margin-top:4px; line-height:1.4;">${m.note}</div>
                     </div>
@@ -1536,7 +1536,7 @@
       el.codexContent.innerHTML = `
         <div class="formation-guide-banner">
           <strong>👹 敵モンスター図鑑（全20体 ／ TIER 1〜4）</strong><br>
-          <span>人間の6ロールと対になるスキル構成を持つモンスター軍団です。<strong>すべての敵キャラの属性は兵種（ロール）に完全連動</strong>（⚔️剣士=🔥火 ／ 🏹弓兵=🌪️風 ／ 🪄魔導士=⚡雷 ／ 🪓重戦士=❄️氷 ／ 🛡️聖騎士・✝️僧侶=🌑闇）、<strong>TIER の数値がそのままコスト（1〜4pt）</strong>になります。<strong>14・15 は大型キャラ（4マス占有・能力2.5倍）</strong>です。<br>※<strong>攻撃可能列ルール</strong>：敵モンスターの重戦士(重騎士)・聖騎士は<strong>最前列のみ</strong>、剣士は<strong>前列・中列のみ</strong>攻撃可能。<br>※<strong>モンスターのタロット制限</strong>：<strong>10（オーク呪術師）・17（ネクロマンサー）・18（闇の神官）</strong>が戦場に生存している間のみ発動可能で、<strong>THE SUN は使用不可</strong>です（人間の敵部隊は制限なし）。</span>
+          <span>人間の6ロールと対になるスキル構成を持つモンスター軍団です。<strong>すべての敵キャラの属性は兵種（ロール）に完全連動</strong>（⚔️剣士=🔥火 ／ 🏹弓兵=🌪️風 ／ 🪄魔導士=⚡雷 ／ 🪓重戦士=❄️氷 ／ 🛡️聖騎士・✝️僧侶=🌑闇）、<strong>TIER の数値がそのままコスト（1〜4pt）</strong>になります。<strong>14・15 は大型キャラ（4マス占有・能力3.0倍）</strong>です。<br>※<strong>攻撃可能列ルール</strong>：敵モンスターの重戦士(重騎士)・聖騎士は<strong>最前列のみ</strong>、剣士は<strong>前列・中列のみ</strong>攻撃可能。<br>※<strong>モンスターのタロット制限</strong>：<strong>10（オーク呪術師）・17（ネクロマンサー）・18（闇の神官）</strong>が戦場に生存している間のみ発動可能で、<strong>THE SUN は使用不可</strong>です（人間の敵部隊は制限なし）。</span>
         </div>
         ${tierSections}
       `;
