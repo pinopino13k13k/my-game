@@ -186,7 +186,7 @@
               <div class="panel-card sound-card">
                 <div class="panel-title-row">
                   <h3>🔊 サウンド設定</h3>
-                  <span class="panel-hint">FF4調オーケストラ</span>
+                  <span class="panel-hint" id="soundEngineStatus">🎻 生オーケストラ待機</span>
                 </div>
                 <div class="sound-controls-grid">
                   <button type="button" class="btn btn-sm btn-secondary" id="muteBtn" title="全体の音 ON/OFF">🔊 音 ON</button>
@@ -276,6 +276,8 @@
   </div><!-- /.landscape-stage -->
 
   <!-- ビルド不要で file:// でもローカルサーバーでもそのまま動く順番読み込み -->
+  <!-- HTTP/HTTPS環境では生楽器SoundFontエンジンをES Moduleで読込（file://やオフライン時はaudio.js側が自動フォールバック） -->
+  <script type="module" src="./symphonic-engine.js"></script>
   <script src="./data.js"></script>
   <script src="./audio.js"></script>
   <script src="./engine.js"></script>

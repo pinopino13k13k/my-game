@@ -43,6 +43,7 @@
     battleBgmBtn: document.getElementById('battleBgmBtn'),
     victoryPreviewBtn: document.getElementById('victoryPreviewBtn'),
     muteBtn: document.getElementById('muteBtn'),
+    soundEngineStatus: document.getElementById('soundEngineStatus'),
     enemyWarningBanner: document.getElementById('enemyWarningBanner'),
     enemyWarningText: document.getElementById('enemyWarningText'),
     allyChainBadge: document.getElementById('allyChainBadge'),
@@ -248,7 +249,7 @@
       });
     }
 
-    // 初回タップで横画面ロック（対応端末のみ）とオーディオ解放を試行
+    // 初回タップで横画面ロック（対応端末のみ）とオーディオ解放・生オーケストラ音源読込を試行
     window.addEventListener(
       'pointerdown',
       () => {
@@ -257,6 +258,29 @@
       },
       { once: true }
     );
+
+    // 生楽器オーケストラ（SoundFont）の読み込み状態を「サウンド設定」カードへリアルタイム表示
+    let sfReadyNotified = false;
+    sound.onStatusChange((st) => {
+      if (!el.soundEngineStatus) return;
+      if (st.status === 'ready') {
+        el.soundEngineStatus.textContent = '🎻 生オーケストラ ON';
+        el.soundEngineStatus.style.color = '#fde047';
+        if (!sfReadyNotified) {
+          sfReadyNotified = true;
+          showToast('🎻 生楽器フルオーケストラ音源の準備が完了しました！');
+        }
+      } else if (st.status === 'loading') {
+        el.soundEngineStatus.textContent = `🎻 生音源読込中 (${st.loaded}/${st.total})`;
+        el.soundEngineStatus.style.color = '#7dd3fc';
+      } else if (st.status === 'fallback') {
+        el.soundEngineStatus.textContent = '🎹 内蔵オーケストラ音源';
+        el.soundEngineStatus.style.color = '#cbd5e1';
+      } else {
+        el.soundEngineStatus.textContent = '🎻 生オーケストラ待機';
+        el.soundEngineStatus.style.color = '';
+      }
+    });
 
     // 画面回転・リサイズ時にCanvasを即フィットさせる
     window.addEventListener('resize', () => renderer.resize());

@@ -365,6 +365,287 @@
 
       // 将来的に Gemini API 等で生成した外部MP3/WAV音声を差し替えたい場合用のスロット
       this.customVictoryAudio = null;
+
+      // 生楽器録音データ（SoundFont / SymphonicEngine）管理
+      this.symphonic = null;
+      this.sfStatus = 'idle'; // 'idle' | 'loading' | 'ready' | 'fallback'
+      this.sfLoadedCount = 0;
+      this.sfTotalCount = 11;
+      this._sfListeners = [];
+    }
+
+    /**
+     * SoundFont 読み込み状態の変化を受け取るリスナーを登録する
+     */
+    onStatusChange(cb) {
+      if (typeof cb === 'function') {
+        this._sfListeners.push(cb);
+        cb(this.getSoundFontStatus());
+      }
+    }
+
+    getSoundFontStatus() {
+      return {
+        status: this.sfStatus,
+        loaded: this.sfLoadedCount,
+        total: this.sfTotalCount,
+        isLiveOrchestra: this._hasSoundFont()
+      };
+    }
+
+    _notifySfStatus() {
+      const snap = this.getSoundFontStatus();
+      for (const cb of this._sfListeners) {
+        try { cb(snap); } catch {}
+      }
+    }
+
+    _hasSoundFont() {
+      return Boolean(this.symphonic && this.symphonic.hasAnyInstrument && this.symphonic.hasAnyInstrument());
+    }
+
+    /**
+     * file:// 直接起動時など ES Module が読み込めなかった環境でも、
+     * ネット接続があれば CDN (smplr) から直接生楽器 SoundFont を読み込む安全ブリッジ
+     */
+    _createInlineSymphonicFallback(ctx, dest, onProgress) {
+      const SPECS = {
+        strings:    { gm: 'string_ensemble_1', pan: -0.35, gain: 0.85, wet: 0.45 },
+        cello:      { gm: 'cello',             pan:  0.26, gain: 0.90, wet: 0.40 },
+        contrabass: { gm: 'contrabass',        pan:  0.42, gain: 1.00, wet: 0.35 },
+        horn:       { gm: 'french_horn',       pan: -0.18, gain: 0.95, wet: 0.52 },
+        trumpet:    { gm: 'trumpet',           pan:  0.20, gain: 0.78, wet: 0.50 },
+        trombone:   { gm: 'trombone',          pan:  0.34, gain: 0.88, wet: 0.50 },
+        tuba:       { gm: 'tuba',              pan:  0.46, gain: 0.98, wet: 0.42 },
+        timpani:    { gm: 'timpani',           pan: -0.06, gain: 1.08, wet: 0.58 },
+        harp:       { gm: 'orchestral_harp',   pan: -0.46, gain: 0.75, wet: 0.55 },
+        choir:      { gm: 'choir_aahs',        pan:  0.00, gain: 0.72, wet: 0.68 },
+        flute:      { gm: 'flute',             pan: -0.14, gain: 0.66, wet: 0.48 }
+      };
+      const self = this;
+      const dryBus = ctx.createGain();
+      dryBus.gain.value = 0.88;
+      const reverbNode = ctx.createConvolver();
+      reverbNode.buffer = self._createHallImpulse(2.8, 2.5);
+      const reverbGain = ctx.createGain();
+      reverbGain.gain.value = 0.44;
+      const warmthEq = ctx.createBiquadFilter();
+      warmthEq.type = 'lowshelf';
+      warmthEq.frequency.value = 120;
+      warmthEq.gain.value = 3.8;
+      const presenceEq = ctx.createBiquadFilter();
+      presenceEq.type = 'peaking';
+      presenceEq.frequency.value = 2800;
+      presenceEq.Q.value = 1.2;
+      presenceEq.gain.value = 1.5;
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.knee.value = 18;
+      comp.ratio.value = 3.2;
+      comp.attack.value = 0.012;
+      comp.release.value = 0.18;
+      const outGain = ctx.createGain();
+      outGain.gain.value = 0.92;
+      dryBus.connect(warmthEq);
+      reverbNode.connect(reverbGain);
+      reverbGain.connect(warmthEq);
+      warmthEq.connect(presenceEq);
+      presenceEq.connect(comp);
+      comp.connect(outGain);
+      outGain.connect(dest);
+
+      const instMap = new Map();
+      let handles = [];
+      let initPromise = null;
+
+      return {
+        init(keys = Object.keys(SPECS)) {
+          if (initPromise) return initPromise;
+          initPromise = (async () => {
+            let SoundfontCtor = null;
+            const urls = ['https://esm.sh/smplr', 'https://unpkg.com/smplr?module'];
+            for (const url of urls) {
+              try {
+                const mod = await import(url);
+                if (mod && mod.Soundfont) { SoundfontCtor = mod.Soundfont; break; }
+              } catch {}
+            }
+            if (!SoundfontCtor) {
+              if (onProgress) onProgress({ loaded: 0, readyCount: 0, total: keys.length, done: true, fallback: true });
+              return false;
+            }
+            let done = 0;
+            let ok = 0;
+            const total = keys.length;
+            await Promise.all(
+              keys.map(async (k) => {
+                const sp = SPECS[k];
+                if (!sp) return;
+                const inG = ctx.createGain();
+                inG.gain.value = sp.gain;
+                const dryS = ctx.createGain();
+                dryS.gain.value = 1.0;
+                const wetS = ctx.createGain();
+                wetS.gain.value = sp.wet;
+                if (ctx.createStereoPanner) {
+                  const p = ctx.createStereoPanner();
+                  p.pan.value = sp.pan;
+                  inG.connect(p);
+                  p.connect(dryS);
+                  p.connect(wetS);
+                } else {
+                  inG.connect(dryS);
+                  inG.connect(wetS);
+                }
+                dryS.connect(dryBus);
+                wetS.connect(reverbNode);
+
+                let sf = null;
+                for (const kit of ['MusyngKite', 'FluidR3_GM']) {
+                  try {
+                    try {
+                      sf = new SoundfontCtor(ctx, { instrument: sp.gm, kit, destination: inG, volume: 112, decayTime: 0.48 });
+                    } catch {
+                      sf = SoundfontCtor(ctx, { instrument: sp.gm, kit, destination: inG, volume: 112, decayTime: 0.48 });
+                    }
+                    const pLoad = sf.load || sf.ready || sf.loaded;
+                    if (pLoad && typeof pLoad.then === 'function') await pLoad;
+                    break;
+                  } catch {
+                    sf = null;
+                  }
+                }
+                if (sf) ok += 1;
+                instMap.set(k, { sf });
+                done += 1;
+                if (onProgress) {
+                  onProgress({ loaded: done, readyCount: ok, total, done: done >= total, fallback: ok === 0 && done >= total });
+                }
+              })
+            );
+            return ok > 0;
+          })();
+          return initPromise;
+        },
+        hasInstrument(k) {
+          const c = instMap.get(k);
+          return Boolean(c && c.sf);
+        },
+        hasAnyInstrument() {
+          for (const c of instMap.values()) { if (c && c.sf) return true; }
+          return false;
+        },
+        setVolume(v) {
+          outGain.gain.cancelScheduledValues(ctx.currentTime);
+          outGain.gain.setTargetAtTime(Math.max(0, Math.min(1.5, v)), ctx.currentTime, 0.04);
+        },
+        playNote(k, noteOrChord, { time = null, duration = 1.2, velocity = 96 } = {}) {
+          const c = instMap.get(k);
+          if (!c || !c.sf) return false;
+          const when = time ?? ctx.currentTime + 0.01;
+          const notes = Array.isArray(noteOrChord) ? noteOrChord : [noteOrChord];
+          const vel = Math.max(1, Math.min(127, Math.round(velocity)));
+          for (const n of notes) {
+            try {
+              const h = c.sf.start({ note: n, time: when, duration: Math.max(0.08, duration), velocity: vel });
+              if (h) handles.push(h);
+            } catch {}
+          }
+          if (handles.length > 400) handles = handles.slice(-220);
+          return true;
+        },
+        stopAll() {
+          for (const h of handles) {
+            try {
+              if (typeof h === 'function') h();
+              else if (h && typeof h.stop === 'function') h.stop();
+            } catch {}
+          }
+          handles = [];
+          for (const { sf } of instMap.values()) {
+            try { if (sf && typeof sf.stop === 'function') sf.stop(); } catch {}
+          }
+        }
+      };
+    }
+
+    /**
+     * 初回タップ後にバックグラウンドで生楽器 SoundFont（全11楽器）を並列読込する
+     */
+    initSymphonic() {
+      if (!this.ctx || !this.masterGain) return;
+      if (this.sfStatus === 'loading' || this.sfStatus === 'ready' || this.sfStatus === 'fallback') return;
+
+      const keys = [
+        'strings', 'cello', 'contrabass', 'horn', 'trumpet',
+        'trombone', 'tuba', 'timpani', 'harp', 'choir', 'flute'
+      ];
+      this.sfStatus = 'loading';
+      this.sfLoadedCount = 0;
+      this.sfTotalCount = keys.length;
+      this._notifySfStatus();
+
+      const handleProgress = (info) => {
+        this.sfLoadedCount = info.loaded || 0;
+        this.sfTotalCount = info.total || keys.length;
+        if (info.done) {
+          this.sfStatus = info.fallback || !this._hasSoundFont() ? 'fallback' : 'ready';
+        }
+        this._notifySfStatus();
+      };
+
+      if (TOG.SymphonicEngine) {
+        this.symphonic = new TOG.SymphonicEngine({
+          audioContext: this.ctx,
+          destination: this.masterGain,
+          reverbMix: 0.44,
+          masterVolume: 0.92,
+          onProgress: handleProgress
+        });
+      } else {
+        this.symphonic = this._createInlineSymphonicFallback(this.ctx, this.masterGain, handleProgress);
+      }
+
+      this.symphonic.init(keys).catch(() => {
+        this.sfStatus = 'fallback';
+        this._notifySfStatus();
+      });
+    }
+
+    /**
+     * 生楽器 SoundFont で1音または和音を鳴らす。未読込・オフライン時は false を返す
+     */
+    _sfPlay(instKey, midiOrArr, time, duration, velocity = 96) {
+      if (!this.symphonic || !this.symphonic.hasInstrument(instKey)) return false;
+      return this.symphonic.playNote(instKey, midiOrArr, { time, duration, velocity });
+    }
+
+    /**
+     * 生ティンパニのクレッシェンドロール
+     */
+    _sfTimpaniRoll(midi, startTime, duration, maxVel = 114) {
+      if (!this.symphonic || !this.symphonic.hasInstrument('timpani')) return false;
+      const hitInterval = 0.085;
+      const count = Math.max(3, Math.floor(duration / hitInterval));
+      for (let i = 0; i < count; i++) {
+        const ratio = i / Math.max(1, count - 1);
+        const vel = Math.round(maxVel * (0.45 + 0.55 * ratio));
+        this._sfPlay('timpani', midi, startTime + i * hitInterval, 0.24, vel);
+      }
+      return true;
+    }
+
+    /**
+     * 生オーケストラハープの華麗なグリッサンド（Gメジャースケール）
+     */
+    _sfHarpGliss(startTime, direction = 'up', velocity = 92) {
+      if (!this.symphonic || !this.symphonic.hasInstrument('harp')) return false;
+      const scale = [67, 69, 71, 74, 76, 78, 79, 81, 83, 86];
+      const seq = direction === 'down' ? [...scale].reverse() : scale;
+      seq.forEach((m, idx) => {
+        this._sfPlay('harp', m, startTime + idx * 0.036, 0.72, Math.min(120, velocity + idx * 2));
+      });
+      return true;
     }
 
     /**
@@ -388,6 +669,8 @@
           src.start(0);
         } catch {}
       }
+      // 初回操作と同時に生楽器オーケストラ SoundFont の読込をバックグラウンド開始
+      this.initSymphonic();
     }
 
     _initAudioGraph() {
@@ -594,6 +877,10 @@
       const target = this.musicDucked ? baseVol * 0.25 : baseVol;
       this.musicBus.gain.cancelScheduledValues(now);
       this.musicBus.gain.setTargetAtTime(target, now, 0.08);
+      if (this.symphonic) {
+        const sfBase = this.currentTrack === 'battle' ? 0.78 : 1.02;
+        this.symphonic.setVolume(this.musicDucked ? sfBase * 0.25 : sfBase);
+      }
     }
 
     stopMusic() {
@@ -604,6 +891,9 @@
       if (this.bgmTimer) {
         clearTimeout(this.bgmTimer);
         this.bgmTimer = null;
+      }
+      if (this.symphonic) {
+        this.symphonic.stopAll();
       }
       if (this.customVictoryAudio) {
         try {
@@ -1430,6 +1720,9 @@
         if (this.musicBus) {
           this.musicBus.gain.setValueAtTime(this.musicDucked ? 0.16 : 0.62, this.ctx.currentTime);
         }
+        if (this.symphonic) {
+          this.symphonic.setVolume(this.musicDucked ? 0.20 : 0.78);
+        }
         const startAt = this.ctx.currentTime + 0.06;
         this._scheduleBattleChunk(0, startAt, gen);
       };
@@ -1467,98 +1760,92 @@
         const isIntro = bar.section === 'intro';
         const isB = bar.section === 'B';
 
-        // 1. イントロ：FFバトル象徴の駆け上がりオスティナート（低弦＆ホルン）
+        // 1. イントロ：FFバトル象徴の駆け上がりオスティナート（生チェロ＋コントラバス＋トロンボーン＋ホルン＋ティンパニ）
         if (isIntro && bar.introRiff) {
           const eighth = secPerBeat * 0.5;
           bar.introRiff.forEach((m, idx) => {
             const t = cursor + idx * eighth;
             const freq = midiToFreq(m);
-            // スピッカート低弦＆金管の鋭い刻み
-            this._playStrings(freq, t, eighth * 0.72, 0.15, {
-              bus,
-              pan: -0.22,
-              attack: 0.012,
-              release: 0.07,
-              cutoff: 2400,
-              detunes: [-6, 6],
-              vibrato: false
-            });
-            this._playBrass(freq * 0.5, t, eighth * 0.68, 0.14, {
-              bus,
-              style: 'lowbrass',
-              pan: 0.24,
-              attack: 0.012,
-              release: 0.07,
-              brightness: 1100,
-              detunes: [-3, 3],
-              vibrato: false
-            });
-            // 刻みに寄り添うマーチングスネア
+            const usedCello = this._sfPlay('cello', m, t, eighth * 0.78, idx % 2 === 0 ? 104 : 88);
+            const usedBass = this._sfPlay('contrabass', m - 12, t, eighth * 0.80, 102);
+            const usedTrom = this._sfPlay('trombone', m - 12, t, eighth * 0.72, 92);
+            if (!usedCello) {
+              this._playStrings(freq, t, eighth * 0.72, 0.15, {
+                bus, pan: -0.22, attack: 0.012, release: 0.07, cutoff: 2400, detunes: [-6, 6], vibrato: false
+              });
+            }
+            if (!usedBass && !usedTrom) {
+              this._playBrass(freq * 0.5, t, eighth * 0.68, 0.14, {
+                bus, style: 'lowbrass', pan: 0.24, attack: 0.012, release: 0.07, brightness: 1100, detunes: [-3, 3], vibrato: false
+              });
+            }
             if (idx % 2 === 0) {
               this._playSnare(t, idx === 0 ? 0.16 : 0.11, bus);
             }
           });
-          // 1拍目・3拍目にズッシリ響くティンパニ
-          this._playTimpani(midiToFreq(chord.root), cursor, 0.36, { bus, duration: 0.42 });
-          this._playTimpani(midiToFreq(chord.fifth), cursor + secPerBeat * 2, 0.32, { bus, duration: 0.38 });
+          // 1拍目・3拍目にズッシリ響く生ティンパニ（＋チューバ重低音）
+          this._sfPlay('tuba', chord.root, cursor, secPerBeat * 1.9, 102);
+          if (!this._sfPlay('timpani', chord.root, cursor, 0.55, 118)) {
+            this._playTimpani(midiToFreq(chord.root), cursor, 0.36, { bus, duration: 0.42 });
+          }
+          if (!this._sfPlay('timpani', chord.fifth, cursor + secPerBeat * 2, 0.50, 110)) {
+            this._playTimpani(midiToFreq(chord.fifth), cursor + secPerBeat * 2, 0.32, { bus, duration: 0.38 });
+          }
         } else {
-          // 2. A/Bメロの疾走オーケストラ伴奏
+          // 2. A/Bメロの重厚フルオーケストラ伴奏（生楽器SoundFont優先＋未読込時は内蔵シンセへ自動フォールバック）
           const eighth = secPerBeat * 0.5;
 
-          // 2a. チェロ＆ビオラの8分音符スピッカート刻み（FFバトルの疾走感の心臓部）
+          // 2a. 生チェロの8分音符スピッカート刻み（FFバトルの疾走感の心臓部）
           for (let e = 0; e < 8; e++) {
             const t = cursor + e * eighth;
             const ostMidi = chord.ost[e % chord.ost.length];
-            this._playStrings(midiToFreq(ostMidi), t, eighth * 0.62, e % 2 === 0 ? 0.095 : 0.07, {
-              bus,
-              pan: 0.28,
-              attack: 0.01,
-              release: 0.06,
-              cutoff: 1950,
-              detunes: [-5, 5],
-              vibrato: false
+            if (!this._sfPlay('cello', ostMidi, t, eighth * 0.68, e % 2 === 0 ? 94 : 76)) {
+              this._playStrings(midiToFreq(ostMidi), t, eighth * 0.62, e % 2 === 0 ? 0.095 : 0.07, {
+                bus, pan: 0.28, attack: 0.01, release: 0.06, cutoff: 1950, detunes: [-5, 5], vibrato: false
+              });
+            }
+          }
+
+          // 2b. 重低音3層レイヤー（コントラバス1オクターブ下＋チューバ＋トロンボーン和音）
+          const usedCb1 = this._sfPlay('contrabass', Math.max(28, chord.root - 12), cursor, secPerBeat * 1.92, 108);
+          const usedTuba1 = this._sfPlay('tuba', chord.root, cursor, secPerBeat * 1.92, 98);
+          this._sfPlay('trombone', [chord.root + 12, chord.fifth + 12], cursor, secPerBeat * 1.85, isB ? 96 : 86);
+          if (!usedCb1 && !usedTuba1) {
+            this._playBrass(midiToFreq(chord.root), cursor, secPerBeat * 1.85, 0.16, {
+              bus, style: 'lowbrass', pan: 0.34, attack: 0.02, release: 0.14, brightness: 720, detunes: [-3, 3], vibrato: false
             });
           }
 
-          // 2b. コントラバス＆チューバ（小節頭と3拍目で重厚に支える）
-          this._playBrass(midiToFreq(chord.root), cursor, secPerBeat * 1.85, 0.16, {
-            bus,
-            style: 'lowbrass',
-            pan: 0.34,
-            attack: 0.02,
-            release: 0.14,
-            brightness: 720,
-            detunes: [-3, 3],
-            vibrato: false
-          });
-          this._playBrass(midiToFreq(chord.fifth), cursor + secPerBeat * 2, secPerBeat * 1.85, 0.13, {
-            bus,
-            style: 'lowbrass',
-            pan: 0.34,
-            attack: 0.02,
-            release: 0.14,
-            brightness: 680,
-            detunes: [-3, 3],
-            vibrato: false
-          });
-
-          // 2c. 温かいストリングス＆ホルン和音パッド（Bメロはさらに分厚く！）
-          chord.pad.forEach((m, idx) => {
-            this._playStrings(midiToFreq(m + (isB ? 12 : 0)), cursor, barDur * 0.94, isB ? 0.062 : 0.048, {
-              bus,
-              pan: idx % 2 === 0 ? -0.34 : 0.26,
-              attack: 0.06,
-              release: 0.22,
-              cutoff: isB ? 2350 : 1750,
-              detunes: [-7, 7],
-              vibrato: false
+          const usedCb2 = this._sfPlay('contrabass', Math.max(28, chord.fifth - 12), cursor + secPerBeat * 2, secPerBeat * 1.92, 100);
+          const usedTuba2 = this._sfPlay('tuba', chord.fifth, cursor + secPerBeat * 2, secPerBeat * 1.92, 92);
+          this._sfPlay('trombone', [chord.fifth + 12, chord.root + 24], cursor + secPerBeat * 2, secPerBeat * 1.85, isB ? 90 : 80);
+          if (!usedCb2 && !usedTuba2) {
+            this._playBrass(midiToFreq(chord.fifth), cursor + secPerBeat * 2, secPerBeat * 1.85, 0.13, {
+              bus, style: 'lowbrass', pan: 0.34, attack: 0.02, release: 0.14, brightness: 680, detunes: [-3, 3], vibrato: false
             });
-          });
+          }
 
-          // 2d. 戦闘ドラム（ティンパニ＋マーチングスネアの緊迫ビート）
-          this._playTimpani(midiToFreq(chord.root), cursor, 0.32, { bus, duration: 0.38 });
-          this._playTimpani(midiToFreq(chord.fifth), cursor + secPerBeat * 2.5, 0.26, { bus, duration: 0.34 });
-          // 2拍目・4拍目の力強いスネア＋裏拍の疾走マーチ
+          // 2c. 弦楽合奏和音パッド（Bメロでは聖歌隊クワイアも荘厳に重ねて重厚クライマックス！）
+          const padNotes = chord.pad.map((m) => m + (isB ? 12 : 0));
+          if (!this._sfPlay('strings', padNotes, cursor, barDur * 0.96, isB ? 92 : 80)) {
+            chord.pad.forEach((m, idx) => {
+              this._playStrings(midiToFreq(m + (isB ? 12 : 0)), cursor, barDur * 0.94, isB ? 0.062 : 0.048, {
+                bus, pan: idx % 2 === 0 ? -0.34 : 0.26, attack: 0.06, release: 0.22, cutoff: isB ? 2350 : 1750, detunes: [-7, 7], vibrato: false
+              });
+            });
+          }
+          if (isB) {
+            // サビBメロ：聖歌隊クワイアが重厚な和音で戦場を包み込む
+            this._sfPlay('choir', [chord.pad[0] + 12, chord.pad[2] + 12], cursor, barDur * 0.96, 86);
+          }
+
+          // 2d. 戦闘ドラム（生ティンパニ＋マーチングスネアの緊迫ビート）
+          if (!this._sfPlay('timpani', chord.root, cursor, 0.52, 114)) {
+            this._playTimpani(midiToFreq(chord.root), cursor, 0.32, { bus, duration: 0.38 });
+          }
+          if (!this._sfPlay('timpani', chord.fifth, cursor + secPerBeat * 2.5, 0.45, 102)) {
+            this._playTimpani(midiToFreq(chord.fifth), cursor + secPerBeat * 2.5, 0.26, { bus, duration: 0.34 });
+          }
           this._playSnare(cursor + secPerBeat * 1.0, 0.13, bus);
           this._playSnare(cursor + secPerBeat * 1.75, 0.075, bus);
           this._playSnare(cursor + secPerBeat * 3.0, 0.14, bus);
@@ -1566,54 +1853,43 @@
             this._playSnare(cursor + secPerBeat * 3.5, 0.08, bus);
           }
 
-          // 3. 主旋律（トランペット＋第1バイオリン＋Bメロはフルート＆ホルン対旋律も参加！）
+          // 3. 主旋律（トランペット＋フレンチホルン1オクターブ下＋弦楽ユニゾン＋Bメロはフルート参戦！）
           let mCur = cursor;
           for (const note of bar.melody) {
             const ndur = note.beats * secPerBeat;
-            const gate = ndur * 0.86;
+            const gate = ndur * 0.90;
             const freq = midiToFreq(note.midi);
             const leadVol = note.acc ? 0.19 : 0.155;
 
-            // 主旋律：勇壮なトランペットセクション
-            this._playBrass(freq, mCur, gate, leadVol, {
-              bus,
-              style: 'trumpet',
-              pan: 0.10,
-              attack: note.beats <= 0.5 ? 0.015 : 0.022,
-              release: note.beats <= 0.5 ? 0.06 : 0.12,
-              brightness: note.acc ? 3300 : 2700,
-              detunes: [-5, 5],
-              breath: false
-            });
-
-            // 第1バイオリン（左寄り：歌心のあるオーケストラ旋律）
-            this._playStrings(freq, mCur, gate, isB ? 0.105 : 0.075, {
-              bus,
-              pan: -0.36,
-              attack: 0.028,
-              release: 0.14,
-              cutoff: 2900,
-              detunes: [-6, 6],
-              vibrato: note.beats >= 1.0
-            });
-
-            // フレンチホルン（1オクターブ下で重厚な英雄感を追加）
-            if (note.acc || isB) {
-              this._playBrass(freq * 0.5, mCur, gate, isB ? 0.085 : 0.065, {
-                bus,
-                style: 'horn',
-                pan: -0.20,
-                attack: 0.028,
-                release: 0.14,
-                brightness: 1550,
-                detunes: [-4, 4],
-                vibrato: false
+            // 主旋律：輝かしい生トランペット
+            if (!this._sfPlay('trumpet', note.midi, mCur, gate, note.acc ? 108 : 94)) {
+              this._playBrass(freq, mCur, gate, leadVol, {
+                bus, style: 'trumpet', pan: 0.10, attack: note.beats <= 0.5 ? 0.015 : 0.022,
+                release: note.beats <= 0.5 ? 0.06 : 0.12, brightness: note.acc ? 3300 : 2700, detunes: [-5, 5], breath: false
               });
             }
 
-            // Bメロのクライマックス：高音フルートがきらめくユニゾンで参戦！
+            // 英雄的フレンチホルン（1オクターブ下で常に重厚な芯を支える）
+            if (!this._sfPlay('horn', note.midi - 12, mCur, gate, isB ? 108 : (note.acc ? 102 : 90))) {
+              if (note.acc || isB) {
+                this._playBrass(freq * 0.5, mCur, gate, isB ? 0.085 : 0.065, {
+                  bus, style: 'horn', pan: -0.20, attack: 0.028, release: 0.14, brightness: 1550, detunes: [-4, 4], vibrato: false
+                });
+              }
+            }
+
+            // 弦楽合奏ユニゾン（左配置：歌心と厚み）
+            if (!this._sfPlay('strings', note.midi, mCur, gate, isB ? 98 : 84)) {
+              this._playStrings(freq, mCur, gate, isB ? 0.105 : 0.075, {
+                bus, pan: -0.36, attack: 0.028, release: 0.14, cutoff: 2900, detunes: [-6, 6], vibrato: note.beats >= 1.0
+              });
+            }
+
+            // サビBメロ：高音フルートがきらめくユニゾンで参戦！
             if (isB) {
-              this._playFlute(freq, mCur, gate * 0.95, 0.075, { bus, pan: -0.28 });
+              if (!this._sfPlay('flute', note.midi, mCur, gate * 0.96, 86)) {
+                this._playFlute(freq, mCur, gate * 0.95, 0.075, { bus, pan: -0.28 });
+              }
             }
 
             mCur += ndur;
@@ -1627,7 +1903,9 @@
         if (bar.rollEnd) {
           const rollStart = cursor + secPerBeat * 3.0;
           this._playSnareRoll(rollStart, secPerBeat * 0.95, 0.15, bus);
-          this._playTimpaniRoll(midiToFreq(chord.root), rollStart, secPerBeat * 0.95, 0.28, bus);
+          if (!this._sfTimpaniRoll(chord.root, rollStart, secPerBeat * 0.95, 114)) {
+            this._playTimpaniRoll(midiToFreq(chord.root), rollStart, secPerBeat * 0.95, 0.28, bus);
+          }
         }
 
         cursor += barDur;
@@ -1661,6 +1939,9 @@
 
       const startPlayback = () => {
         if (this.muted || gen !== this.bgmGeneration) return;
+        if (this.symphonic) {
+          this.symphonic.setVolume(1.02);
+        }
         // 戦闘BGMフェードアウト(0.08s)の直後に冒頭3連符がクッキリ立ち上がるよう 0.10s 先から開始
         const startAt = this.ctx.currentTime + 0.10;
         // 2拍（約1秒）ずつの軽量チャンク予約で冒頭の音欠け・頭切れを完全に防止
@@ -1702,60 +1983,50 @@
         const chordObj = score.chords[ev.chord];
         const isIntro = i < score.loopFromIndex;
 
-        // 1. 主旋律（トランペット主導＋フレンチホルンのオクターブ重ね＋後半は高音バイオリン＆フルート）
+        // 1. 主旋律（生トランペット主導＋生フレンチホルン1オクターブ下＋後半は弦楽合奏＆フルート！）
         if (ev.midi !== null) {
           const freq = midiToFreq(ev.midi);
           const leadVol = ev.accent ? (isIntro ? 0.21 : 0.18) : (isIntro ? 0.17 : 0.15);
 
-          // トランペットセクション（やや右寄り中央）
-          this._playBrass(freq, cursor, gateSec, leadVol, {
-            bus,
-            style: 'trumpet',
-            pan: 0.12,
-            attack: ev.beats < 0.4 ? 0.014 : 0.022,
-            release: ev.beats < 0.4 ? 0.05 : 0.15,
-            brightness: ev.accent ? 3500 : 2850
-          });
-
-          // フレンチホルン（1オクターブ下で温かく重厚な芯を支える・やや左寄り）
-          this._playBrass(freq * 0.5, cursor, gateSec, leadVol * 0.42, {
-            bus,
-            style: 'horn',
-            pan: -0.18,
-            attack: 0.032,
-            release: 0.18,
-            brightness: 1650,
-            vibrato: false
-          });
-
-          // 第1バイオリンセクション（左配置：後半tuttiや導入の凱旋部で華やかに歌う）
-          if (ev.tutti || (isIntro && ev.beats >= 1.0)) {
-            this._playStrings(freq, cursor, gateSec, 0.095, {
-              bus,
-              pan: -0.38,
-              attack: 0.055,
-              release: 0.24,
-              cutoff: 2700
+          // トランペットセクション
+          if (!this._sfPlay('trumpet', ev.midi, cursor, gateSec, ev.accent ? (isIntro ? 114 : 104) : 92)) {
+            this._playBrass(freq, cursor, gateSec, leadVol, {
+              bus, style: 'trumpet', pan: 0.12, attack: ev.beats < 0.4 ? 0.014 : 0.022,
+              release: ev.beats < 0.4 ? 0.05 : 0.15, brightness: ev.accent ? 3500 : 2850
             });
           }
 
-          // フルート（左寄り：メインループの晴れやかな高音に煌めきを添える）
-          if (ev.flute) {
-            // 後半クライマックスはさらに1オクターブ上も繊細に重ねてフルオーケストラ感を演出
-            const fluteFreq = ev.tutti && ev.midi <= 76 ? freq * 2 : freq;
-            this._playFlute(fluteFreq, cursor, gateSec * 0.96, ev.tutti ? 0.085 : 0.065, {
-              bus,
-              pan: -0.28
+          // フレンチホルン（1オクターブ下で温かく重厚な英雄の芯を支える）
+          if (!this._sfPlay('horn', ev.midi - 12, cursor, gateSec, ev.accent ? 108 : 94)) {
+            this._playBrass(freq * 0.5, cursor, gateSec, leadVol * 0.42, {
+              bus, style: 'horn', pan: -0.18, attack: 0.032, release: 0.18, brightness: 1650, vibrato: false
             });
+          }
+
+          // 弦楽合奏ユニゾン（後半tuttiや導入の凱旋部で華やかに歌う）
+          if (ev.tutti || (isIntro && ev.beats >= 1.0)) {
+            if (!this._sfPlay('strings', ev.midi, cursor, gateSec, ev.tutti ? 98 : 88)) {
+              this._playStrings(freq, cursor, gateSec, 0.095, {
+                bus, pan: -0.38, attack: 0.055, release: 0.24, cutoff: 2700
+              });
+            }
+          }
+
+          // フルート（メインループの晴れやかな高音に煌めきを添える）
+          if (ev.flute) {
+            const fluteMidi = ev.tutti && ev.midi <= 76 ? ev.midi + 12 : ev.midi;
+            if (!this._sfPlay('flute', fluteMidi, cursor, gateSec * 0.96, ev.tutti ? 92 : 80)) {
+              const fluteFreq = ev.tutti && ev.midi <= 76 ? freq * 2 : freq;
+              this._playFlute(fluteFreq, cursor, gateSec * 0.96, ev.tutti ? 0.085 : 0.065, { bus, pan: -0.28 });
+            }
           }
         }
 
-        // 2. オーケストラ和音伴奏（弦楽アンサンブル＋中低音ホルン＋チェロ＆チューバ低音）
+        // 2. フルオーケストラ和音伴奏（弦楽＋トロンボーン＋チェロ＋コントラバス＆チューバ重低音＋後半クワイア！）
         const isSectionStart = i === 0 || i === score.loopFromIndex;
         const chordChanged = ev.chord !== prevChord || isSectionStart || (ev.accent && ev.beats >= 1.0);
         if (chordChanged && chordObj) {
           prevChord = ev.chord;
-          // 次のコード切替または次の大きな強拍までの長さを先読み
           let holdBeats = ev.beats;
           for (let j = i + 1; j < score.events.length; j++) {
             const nxt = score.events[j];
@@ -1764,70 +2035,70 @@
           }
           const chordDur = Math.max(durSec * 0.92, holdBeats * secPerBeat * 0.96);
 
-          // ストリングス和音（ビオラ・第2バイオリン・チェロを左右に広げて立体配置）
-          chordObj.notes.forEach((m, idx) => {
-            const cf = midiToFreq(m);
-            const panPos = idx % 2 === 0 ? -0.32 : 0.30;
-            this._playStrings(cf, cursor, chordDur, isIntro ? 0.075 : 0.068, {
-              bus,
-              pan: panPos,
-              attack: isIntro ? 0.04 : 0.075,
-              release: 0.28,
-              cutoff: 1950
+          // 弦楽合奏和音
+          const usedStr = this._sfPlay('strings', chordObj.notes, cursor, chordDur, isIntro ? 94 : 88);
+          // トロンボーン中低音和音
+          const usedTrom = this._sfPlay('trombone', [chordObj.notes[0], chordObj.notes[2]], cursor, Math.min(chordDur, durSec * 1.45), isIntro ? 98 : 84);
+          // チェロ（温かな低中音ルート）
+          this._sfPlay('cello', chordObj.root, cursor, chordDur * 0.95, isIntro ? 102 : 94);
+
+          if (!usedStr || !usedTrom) {
+            chordObj.notes.forEach((m, idx) => {
+              const cf = midiToFreq(m);
+              const panPos = idx % 2 === 0 ? -0.32 : 0.30;
+              if (!usedStr) {
+                this._playStrings(cf, cursor, chordDur, isIntro ? 0.075 : 0.068, {
+                  bus, pan: panPos, attack: isIntro ? 0.04 : 0.075, release: 0.28, cutoff: 1950
+                });
+              }
+              if (!usedTrom && (idx === 0 || idx === 2)) {
+                this._playBrass(cf, cursor, Math.min(chordDur, durSec * 1.35), isIntro ? 0.072 : 0.056, {
+                  bus, style: 'horn', pan: idx === 0 ? -0.14 : 0.22, attack: 0.032, release: 0.20, brightness: 1500, vibrato: false
+                });
+              }
             });
-            // フレンチホルン＆トロンボーンの中域パッドでシンフォニックな厚みを付与
-            if (idx === 0 || idx === 2) {
-              this._playBrass(cf, cursor, Math.min(chordDur, durSec * 1.35), isIntro ? 0.072 : 0.056, {
-                bus,
-                style: 'horn',
-                pan: idx === 0 ? -0.14 : 0.22,
-                attack: 0.032,
-                release: 0.20,
-                brightness: 1500,
-                vibrato: false
-              });
-            }
-          });
+          }
 
-          // コントラバス＆チューバ（右寄りから会場全体をズッシリ支える重低音）
-          const bassFreq = midiToFreq(chordObj.root);
-          this._playBrass(bassFreq, cursor, chordDur * 0.94, isIntro ? 0.16 : 0.13, {
-            bus,
-            style: 'lowbrass',
-            pan: 0.34,
-            attack: 0.036,
-            release: 0.24,
-            brightness: 680,
-            vibrato: false
-          });
+          // 重低音2層：コントラバス（1オクターブ下）＋チューバ
+          const bassLowMidi = Math.max(28, chordObj.root - 12);
+          const usedCb = this._sfPlay('contrabass', bassLowMidi, cursor, chordDur * 0.96, isIntro ? 112 : 102);
+          const usedTuba = this._sfPlay('tuba', chordObj.root, cursor, chordDur * 0.94, isIntro ? 104 : 94);
+          if (!usedCb && !usedTuba) {
+            this._playBrass(midiToFreq(chordObj.root), cursor, chordDur * 0.94, isIntro ? 0.16 : 0.13, {
+              bus, style: 'lowbrass', pan: 0.34, attack: 0.036, release: 0.24, brightness: 680, vibrato: false
+            });
+          }
 
-          // メインループ中は左寄りから優雅なハープの分散和音アルペジオを添える
+          // 後半クライマックス（Tutti）＆凱旋着地：聖歌隊クワイアが壮大に重なる！
+          if (ev.tutti || (isIntro && i >= 6)) {
+            this._sfPlay('choir', [chordObj.notes[1], chordObj.notes[3]], cursor, chordDur * 0.95, 86);
+          }
+
+          // メインループ中は生オーケストラハープの優雅なアルペジオを添える
           if (!isIntro && !ev.harpGliss) {
             chordObj.notes.forEach((m, idx) => {
-              this._playHarp(
-                midiToFreq(m + 12),
-                cursor + idx * 0.065,
-                0.62,
-                0.068,
-                bus,
-                -0.28 + idx * 0.08
-              );
+              const tH = cursor + idx * 0.065;
+              if (!this._sfPlay('harp', m + 12, tH, 0.72, 84)) {
+                this._playHarp(midiToFreq(m + 12), tH, 0.62, 0.068, bus, -0.28 + idx * 0.08);
+              }
             });
           }
         }
 
-        // 3. 華麗なハープグリッサンド（凱旋の瞬間）
+        // 3. 華麗な生ハープグリッサンド（凱旋の瞬間）
         if (ev.harpGliss) {
-          this._playHarpGlissando(cursor, ev.harpGliss, 0.088, bus);
+          if (!this._sfHarpGliss(cursor, ev.harpGliss, 94)) {
+            this._playHarpGlissando(cursor, ev.harpGliss, 0.088, bus);
+          }
         }
 
-        // 4. オーケストラ打楽器（ティンパニ・マーチングスネア・シンバル・クレッシェンドロール）
+        // 4. オーケストラ打楽器（生ティンパニ・マーチングスネア・シンバル・クレッシェンドロール）
         if (ev.timpani && chordObj) {
-          this._playTimpani(midiToFreq(chordObj.root), cursor, isIntro ? 0.38 : 0.30, {
-            bus,
-            duration: 0.58,
-            pan: -0.05
-          });
+          if (!this._sfPlay('timpani', chordObj.root, cursor, 0.70, isIntro ? 120 : 108)) {
+            this._playTimpani(midiToFreq(chordObj.root), cursor, isIntro ? 0.38 : 0.30, {
+              bus, duration: 0.58, pan: -0.05
+            });
+          }
         }
         if (ev.cymbal) {
           this._playCymbal(cursor, 1.25, isIntro ? 0.20 : 0.17, bus, 0.10);
@@ -1837,7 +2108,6 @@
         } else if (ev.snare === 'soft') {
           this._playSnare(cursor, 0.085, bus);
         } else if (ev.snare === 'march') {
-          // マーチらしい引き締まったリズム（表拍＋後半の軽やかな裏打ち）
           this._playSnare(cursor, 0.12, bus);
           if (ev.beats >= 1.0) {
             this._playSnare(cursor + secPerBeat * 0.75, 0.065, bus);
@@ -1848,7 +2118,9 @@
         if (ev.timpaniRoll && chordObj) {
           const rollStart = cursor + durSec * 0.45;
           const rollDur = durSec * 0.52;
-          this._playTimpaniRoll(midiToFreq(chordObj.root), rollStart, rollDur, 0.32, bus);
+          if (!this._sfTimpaniRoll(chordObj.root, rollStart, rollDur, 118)) {
+            this._playTimpaniRoll(midiToFreq(chordObj.root), rollStart, rollDur, 0.32, bus);
+          }
         }
         if (ev.snareRoll) {
           const rollStart = cursor + durSec * 0.42;
@@ -1889,33 +2161,39 @@
         this.currentTrack = 'defeat';
         const now = this.ctx.currentTime + 0.06;
         const bus = this.musicBus;
+        if (this.symphonic) {
+          this.symphonic.setVolume(0.98);
+        }
 
         const chords = [
           { root: 52, notes: [52, 55, 59, 64], t: 0.0,  dur: 0.78 }, // Em
           { root: 50, notes: [50, 53, 57, 62], t: 0.80, dur: 0.78 }, // Dm
           { root: 48, notes: [48, 52, 55, 60], t: 1.60, dur: 0.84 }, // C
-          { root: 47, notes: [47, 50, 54, 59], t: 2.46, dur: 1.45 }  // Bm
+          { root: 47, notes: [47, 50, 54, 59], t: 2.46, dur: 1.55 }  // Bm
         ];
         for (const c of chords) {
-          this._playTimpani(midiToFreq(c.root - 12), now + c.t, 0.34, { bus, duration: 0.68, pan: -0.05 });
-          this._playBrass(midiToFreq(c.root - 12), now + c.t, c.dur, 0.14, {
-            bus,
-            style: 'lowbrass',
-            pan: 0.25,
-            attack: 0.06,
-            release: 0.40,
-            brightness: 740,
-            vibrato: false
-          });
-          c.notes.forEach((m, idx) => {
-            this._playStrings(midiToFreq(m), now + c.t, c.dur, 0.095, {
-              bus,
-              pan: idx % 2 === 0 ? -0.3 : 0.3,
-              attack: 0.08,
-              release: 0.50,
-              cutoff: 1450
+          const at = now + c.t;
+          if (!this._sfPlay('timpani', c.root - 12, at, 0.75, 108)) {
+            this._playTimpani(midiToFreq(c.root - 12), at, 0.34, { bus, duration: 0.68, pan: -0.05 });
+          }
+          const usedCb = this._sfPlay('contrabass', c.root - 24, at, c.dur + 0.25, 102);
+          const usedTuba = this._sfPlay('tuba', c.root - 12, at, c.dur + 0.2, 92);
+          this._sfPlay('cello', c.root - 12, at, c.dur + 0.25, 96);
+          if (!usedCb && !usedTuba) {
+            this._playBrass(midiToFreq(c.root - 12), at, c.dur, 0.14, {
+              bus, style: 'lowbrass', pan: 0.25, attack: 0.06, release: 0.40, brightness: 740, vibrato: false
             });
-          });
+          }
+          const usedStr = this._sfPlay('strings', c.notes, at, c.dur + 0.3, 92);
+          this._sfPlay('choir', [c.notes[1], c.notes[3]], at, c.dur + 0.35, 88);
+          this._sfPlay('horn', c.notes[2], at, c.dur + 0.15, 86);
+          if (!usedStr) {
+            c.notes.forEach((m, idx) => {
+              this._playStrings(midiToFreq(m), at, c.dur, 0.095, {
+                bus, pan: idx % 2 === 0 ? -0.3 : 0.3, attack: 0.08, release: 0.50, cutoff: 1450
+              });
+            });
+          }
         }
       };
 
@@ -1943,28 +2221,26 @@
         // 煌めく上昇ハープアルペジオ（D5 → F#5 → A5 → D6）
         const notes = [74, 78, 81, 86];
         notes.forEach((midi, idx) => {
-          this._playHarp(midiToFreq(midi), t0 + idx * 0.065, 0.95, 0.16, bus, -0.22 + idx * 0.14);
+          const at = t0 + idx * 0.065;
+          if (!this._sfPlay('harp', midi, at, 1.0, 96)) {
+            this._playHarp(midiToFreq(midi), at, 0.95, 0.16, bus, -0.22 + idx * 0.14);
+          }
         });
 
         // 頂点で温かなストリングス＆ブラス和音が響く
         const chordAt = t0 + 0.20;
-        [62, 66, 69, 74].forEach((midi, idx) => {
-          this._playStrings(midiToFreq(midi), chordAt, 0.85, 0.085, {
-            bus,
-            pan: idx % 2 === 0 ? -0.24 : 0.24,
-            attack: 0.04,
-            release: 0.45,
-            cutoff: 2200
+        if (!this._sfPlay('strings', [62, 66, 69, 74], chordAt, 0.95, 88)) {
+          [62, 66, 69, 74].forEach((midi, idx) => {
+            this._playStrings(midiToFreq(midi), chordAt, 0.85, 0.085, {
+              bus, pan: idx % 2 === 0 ? -0.24 : 0.24, attack: 0.04, release: 0.45, cutoff: 2200
+            });
           });
-        });
-        this._playBrass(midiToFreq(74), chordAt, 0.55, 0.11, {
-          bus,
-          style: 'horn',
-          pan: 0,
-          attack: 0.03,
-          release: 0.35,
-          brightness: 1650
-        });
+        }
+        if (!this._sfPlay('horn', 74, chordAt, 0.65, 96)) {
+          this._playBrass(midiToFreq(74), chordAt, 0.55, 0.11, {
+            bus, style: 'horn', pan: 0, attack: 0.03, release: 0.35, brightness: 1650
+          });
+        }
       };
 
       if (this.ctx.state === 'running') {
