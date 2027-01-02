@@ -491,7 +491,7 @@
       jobIcon: '🏹',
       raceGender: 'エルフ／女',
       sprite: './assets/char-archer.png',
-      hdSprite: './assets/char-archer-hd.png?v=4',
+      hdSprite: './assets/char-archer-hd.png?v=5',
       cost: 2,
       defaultElem: 'wind',
       hp: 150,
