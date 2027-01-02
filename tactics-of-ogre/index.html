@@ -230,6 +230,31 @@
     </div>
   </div>
 
+  <!-- ===== 味方ユニット全画面ギャラリービューワー（高精細イラスト鑑賞＆詳細確認） ===== -->
+  <div class="unit-viewer-backdrop hidden" id="unitViewerModal" role="dialog" aria-modal="true" aria-label="味方ユニット拡大表示">
+    <div class="unit-viewer-stage" id="unitViewerStage">
+      <div class="unit-viewer-topbar">
+        <span class="unit-viewer-counter" id="unitViewerCounter">1 / 6</span>
+        <div class="unit-viewer-actions">
+          <button type="button" class="btn btn-sm btn-secondary" id="unitViewerArtModeBtn" title="詳細パネルを隠してイラストを画面いっぱいで鑑賞">🖼️ イラストのみ</button>
+          <button type="button" class="btn btn-sm btn-ghost" id="closeUnitViewerBtn" title="戦術図鑑に戻る">✕ 閉じる</button>
+        </div>
+      </div>
+
+      <button type="button" class="unit-viewer-nav prev" id="unitViewerPrevBtn" aria-label="前のキャラクター">◀</button>
+      <button type="button" class="unit-viewer-nav next" id="unitViewerNextBtn" aria-label="次のキャラクター">▶</button>
+
+      <div class="unit-viewer-body">
+        <div class="unit-viewer-art-pane" id="unitViewerArtPane" title="タップでイラスト全画面／詳細表示を切り替え">
+          <div class="unit-viewer-aura" id="unitViewerAura"></div>
+          <img class="unit-viewer-img" id="unitViewerImg" src="" alt="" decoding="async" />
+          <div class="unit-viewer-art-hint" id="unitViewerArtHint">画像タップでイラスト全画面切替</div>
+        </div>
+        <div class="unit-viewer-info-pane" id="unitViewerInfo"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- ===== 戦闘リザルト＆MVP統計モーダル ===== -->
   <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true">
     <div class="modal-box modal-md">

@@ -72,6 +72,17 @@
     closeCodexBtn: document.getElementById('closeCodexBtn'),
     codexTabs: document.getElementById('codexTabs'),
     codexContent: document.getElementById('codexContent'),
+    unitViewerModal: document.getElementById('unitViewerModal'),
+    unitViewerStage: document.getElementById('unitViewerStage'),
+    unitViewerCounter: document.getElementById('unitViewerCounter'),
+    unitViewerArtModeBtn: document.getElementById('unitViewerArtModeBtn'),
+    closeUnitViewerBtn: document.getElementById('closeUnitViewerBtn'),
+    unitViewerPrevBtn: document.getElementById('unitViewerPrevBtn'),
+    unitViewerNextBtn: document.getElementById('unitViewerNextBtn'),
+    unitViewerArtPane: document.getElementById('unitViewerArtPane'),
+    unitViewerImg: document.getElementById('unitViewerImg'),
+    unitViewerArtHint: document.getElementById('unitViewerArtHint'),
+    unitViewerInfo: document.getElementById('unitViewerInfo'),
     resultModal: document.getElementById('resultModal'),
     closeResultBtn: document.getElementById('closeResultBtn'),
     resultTitle: document.getElementById('resultTitle'),
@@ -1461,13 +1472,16 @@
             ? `${allyElem.icon}${allyElem.name}（両軍共通）`
             : `味方:${allyElem.icon}${allyElem.name} ／ 敵:${enemyElem.icon}${enemyElem.name}`;
         return `
-          <div class="codex-card">
+          <div class="codex-card codex-role-card" data-view-role="${rid}" role="button" tabindex="0" title="クリック／タップで高精細イラストを全画面表示">
             <div style="display:flex; align-items:center; gap:10px;">
               <img class="codex-portrait" src="${r.sprite}" alt="${r.name}" />
               <div style="flex:1; min-width:0;">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:4px; flex-wrap:wrap;">
                   <strong style="font-size:0.95rem;">${allyElem.icon} ${r.name}（コスト${r.cost}）</strong>
-                  <span class="unit-count-badge">${r.raceGender || ''}</span>
+                  <div style="display:flex; align-items:center; gap:4px;">
+                    <span class="unit-count-badge">${r.raceGender || ''}</span>
+                    <span class="role-zoom-badge">🔍 全画面</span>
+                  </div>
                 </div>
                 <div class="panel-hint" style="margin-top:2px; color:#e2e8f0;">固定属性：${elemBadgeText}</div>
                 <div class="panel-hint" style="margin-top:2px;">HP${r.hp} / ATK${r.atk} / DEF${r.def} / SPD${r.spd}</div>
@@ -1488,7 +1502,12 @@
           </div>
         `;
       }).join('');
-      el.codexContent.innerHTML = `<div class="codex-grid">${roleCards}</div>`;
+      el.codexContent.innerHTML = `
+        <div class="formation-guide-banner">
+          <strong>✨ 味方6ロール図鑑</strong> — 各ユニットのカードをタップすると、<strong>高精細イラスト付きで画面いっぱいに拡大表示</strong>できます（◀ ▶ で連続鑑賞・画像タップでイラストのみ表示にも対応）。
+        </div>
+        <div class="codex-grid">${roleCards}</div>
+      `;
     } else if (activeCodexTab === 'monsters') {
       // 敵モンスター20体図鑑（Tier 1〜4別：対になる人間ロール＋固定属性＋特徴）
       const tierSections = [1, 2, 3, 4]
@@ -1582,6 +1601,183 @@
     sound.playUiClick();
     activeCodexTab = btn.dataset.tab;
     renderCodex();
+  });
+
+  // -----------------------------------------------------------------
+  // 味方ユニット全画面ギャラリービューワー（戦術図鑑「6ロール」から起動）
+  // -----------------------------------------------------------------
+
+  let activeViewerRoleId = null;
+  let viewerArtOnly = false;
+
+  function renderUnitViewer() {
+    if (!activeViewerRoleId || !el.unitViewerModal) return;
+    const idx = D.ROLE_ORDER.indexOf(activeViewerRoleId);
+    const safeIdx = idx >= 0 ? idx : 0;
+    const rid = D.ROLE_ORDER[safeIdx];
+    const r = D.ROLES[rid];
+    const allyElem = D.ELEMENTS[D.getRoleFixedElem(rid, 'ally')];
+    const enemyElem = D.ELEMENTS[D.getRoleFixedElem(rid, 'enemy')];
+    const elemBadgeText =
+      allyElem.id === enemyElem.id
+        ? `${allyElem.icon} ${allyElem.name}属性（両軍共通）`
+        : `味方：${allyElem.icon} ${allyElem.name} ／ 敵：${enemyElem.icon} ${enemyElem.name}`;
+
+    // 属性カラーに合わせたドラマチックな背景オーラを設定
+    el.unitViewerStage.style.setProperty('--viewer-accent', allyElem.color);
+    el.unitViewerStage.style.setProperty('--viewer-glow', allyElem.glow || 'rgba(250, 204, 21, 0.35)');
+    el.unitViewerStage.classList.toggle('art-only', viewerArtOnly);
+    el.unitViewerCounter.textContent = `${safeIdx + 1} / ${D.ROLE_ORDER.length}`;
+    el.unitViewerArtModeBtn.textContent = viewerArtOnly ? '📋 詳細を表示' : '🖼️ イラストのみ';
+    if (el.unitViewerArtHint) {
+      el.unitViewerArtHint.textContent = viewerArtOnly
+        ? '画像タップで詳細パネルを再表示'
+        : '画像タップでイラスト全画面切替';
+    }
+
+    // 高精細HDイラストを美麗なまま表示（万一読込失敗時は通常スプライトへフォールバック）
+    el.unitViewerImg.alt = `${r.name}（${r.raceGender || ''}）`;
+    el.unitViewerImg.onerror = () => {
+      if (el.unitViewerImg.src !== r.sprite) {
+        el.unitViewerImg.onerror = null;
+        el.unitViewerImg.src = r.sprite;
+      }
+    };
+    el.unitViewerImg.src = r.hdSprite || r.sprite;
+
+    // 右側ステータス＆列スキル詳細カードを構築
+    const guardInfo =
+      r.guardChance > 0
+        ? `<div class="viewer-trait-chip">🛡️ 前衛かばう ${Math.round(r.guardChance * 100)}%（被ダメ×${r.guardMult}）</div>`
+        : '';
+
+    el.unitViewerInfo.innerHTML = `
+      <div class="viewer-header-block">
+        <div class="viewer-badges">
+          <span class="viewer-elem-badge" style="color:${allyElem.color}; border-color:${allyElem.color}88;">${elemBadgeText}</span>
+          <span class="unit-count-badge">${r.raceGender || ''}</span>
+          <span class="cost-pill">COST ${r.cost}</span>
+        </div>
+        <h2 class="viewer-name">${r.jobIcon || ''} ${r.name}</h2>
+        <p class="viewer-note">${r.roleNote}</p>
+        ${guardInfo}
+      </div>
+
+      <div class="viewer-stat-grid">
+        <div class="viewer-stat-box"><span>HP</span><strong>${r.hp}</strong></div>
+        <div class="viewer-stat-box"><span>ATK</span><strong>${r.atk}</strong></div>
+        <div class="viewer-stat-box"><span>DEF</span><strong>${r.def}</strong></div>
+        <div class="viewer-stat-box"><span>SPD</span><strong>${r.spd}</strong></div>
+      </div>
+
+      <div class="viewer-skills-list">
+        <div class="viewer-skills-heading">✦ 配置列ごとの発動スキル</div>
+        ${[2, 1, 0]
+          .map(
+            (c) => `
+          <div class="viewer-skill-item">
+            <div class="viewer-skill-head">
+              <strong>[${D.COL_LABELS[c]}] ${r.skills[c].name}</strong>
+              <span class="skill-tag">${r.skills[c].tag}</span>
+            </div>
+            <div class="viewer-skill-desc">${r.skills[c].desc}</div>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+    `;
+  }
+
+  function openUnitViewer(roleId) {
+    if (!D.ROLES[roleId] || !el.unitViewerModal) return;
+    activeViewerRoleId = roleId;
+    viewerArtOnly = false;
+    renderUnitViewer();
+    el.unitViewerModal.classList.remove('hidden');
+  }
+
+  function closeUnitViewer() {
+    if (!el.unitViewerModal) return;
+    el.unitViewerModal.classList.add('hidden');
+    activeViewerRoleId = null;
+  }
+
+  function stepUnitViewer(delta) {
+    if (!activeViewerRoleId) return;
+    const idx = D.ROLE_ORDER.indexOf(activeViewerRoleId);
+    const nextIdx = (idx + delta + D.ROLE_ORDER.length) % D.ROLE_ORDER.length;
+    activeViewerRoleId = D.ROLE_ORDER[nextIdx];
+    renderUnitViewer();
+  }
+
+  // 戦術図鑑「6ロール」のカードクリック／キーボード選択で全画面ビューワーを起動
+  el.codexContent.addEventListener('click', (e) => {
+    const card = e.target.closest('[data-view-role]');
+    if (!card) return;
+    sound.playUiClick();
+    openUnitViewer(card.dataset.viewRole);
+  });
+
+  el.codexContent.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const card = e.target.closest('[data-view-role]');
+    if (!card) return;
+    e.preventDefault();
+    sound.playUiClick();
+    openUnitViewer(card.dataset.viewRole);
+  });
+
+  if (el.closeUnitViewerBtn) {
+    el.closeUnitViewerBtn.addEventListener('click', () => {
+      sound.playUiClick();
+      closeUnitViewer();
+    });
+  }
+  if (el.unitViewerPrevBtn) {
+    el.unitViewerPrevBtn.addEventListener('click', () => {
+      sound.playUiClick();
+      stepUnitViewer(-1);
+    });
+  }
+  if (el.unitViewerNextBtn) {
+    el.unitViewerNextBtn.addEventListener('click', () => {
+      sound.playUiClick();
+      stepUnitViewer(1);
+    });
+  }
+  if (el.unitViewerArtModeBtn) {
+    el.unitViewerArtModeBtn.addEventListener('click', () => {
+      sound.playUiClick();
+      viewerArtOnly = !viewerArtOnly;
+      renderUnitViewer();
+    });
+  }
+  if (el.unitViewerArtPane) {
+    el.unitViewerArtPane.addEventListener('click', () => {
+      sound.playUiClick();
+      viewerArtOnly = !viewerArtOnly;
+      renderUnitViewer();
+    });
+  }
+  if (el.unitViewerModal) {
+    el.unitViewerModal.addEventListener('click', (e) => {
+      if (e.target === el.unitViewerModal) {
+        sound.playUiClick();
+        closeUnitViewer();
+      }
+    });
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (!activeViewerRoleId || !el.unitViewerModal || el.unitViewerModal.classList.contains('hidden')) return;
+    if (e.key === 'Escape') {
+      closeUnitViewer();
+    } else if (e.key === 'ArrowLeft') {
+      stepUnitViewer(-1);
+    } else if (e.key === 'ArrowRight') {
+      stepUnitViewer(1);
+    }
   });
 
   // -----------------------------------------------------------------
