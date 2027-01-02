@@ -67,8 +67,10 @@
       baseCrit: role.crit,
       shield: 0,
       // 敵モンスターの列制限（重騎士・聖騎士は最前列のみ、剣士は前中列のみ）に該当する待機ユニットは初期ATBを0にする
+      // ※人間敵部隊（monsterIdなし）には列制限なし
       atb:
         team === 'enemy' &&
+        Boolean(mon) &&
         (((resolvedRoleId === 'knight' || resolvedRoleId === 'paladin') && safeCol < 2) ||
           (resolvedRoleId === 'blader' && safeCol < 1))
           ? 0
@@ -117,6 +119,7 @@
 
       // ステージ攻略モード管理（null の場合はフリー対戦モード）
       this.currentStage = null;
+      this.enemyFaction = 'monster'; // 'monster' | 'human'
       this.enemyLevel = 1;
       this.enemyStatScale = null;
       this.enemyTarotBaseCooldown = 5.0;
@@ -311,6 +314,7 @@
     loadEnemyPreset(presetId) {
       const preset = D.ENEMY_PRESETS.find((p) => p.id === presetId) || D.ENEMY_PRESETS[0];
       this.currentStage = null;
+      this.enemyFaction = preset.faction || (preset.units.some((u) => u.monsterId) ? 'monster' : 'human');
       this.enemyLevel = 1;
       this.enemyStatScale = null;
       this.enemyTarotBaseCooldown = 5.0;
@@ -322,11 +326,12 @@
     }
 
     /**
-     * キャンペーンステージ（1〜3）を読み込む
+     * キャンペーンステージ（1〜5）を読み込む
      */
     loadCampaignStage(stageNumber) {
       const st = D.CAMPAIGN_STAGES.find((s) => s.number === stageNumber) || D.CAMPAIGN_STAGES[0];
       this.currentStage = st;
+      this.enemyFaction = st.faction || (st.units.some((u) => u.monsterId) ? 'monster' : 'human');
       this.enemyLevel = st.enemyLevel;
       this.enemyStatScale = st.statScale;
       this.enemyTarotBaseCooldown = st.tarotCooldown || 5.0;
@@ -705,10 +710,11 @@
      * 指定した列からユニットが攻撃・行動できるか判定する
      * - 敵モンスターの重騎士(重戦士)・聖騎士：最前列（col=2）のみ攻撃可
      * - 敵モンスターの剣士：前列（col=2）・中列（col=1）のみ攻撃可
+     * - 自軍・人間敵部隊：全列で行動可
      */
     canUnitActAtCol(unit, col) {
       if (!unit) return false;
-      if (unit.team === 'enemy') {
+      if (unit.team === 'enemy' && unit.monsterId) {
         if (unit.roleId === 'knight' || unit.roleId === 'paladin') {
           return col === 2;
         }
@@ -1611,10 +1617,45 @@
     // タロットカード発動（自軍・敵軍共通／非ユニットSourceで型安全）
     // -----------------------------------------------------------------
 
+    /**
+     * 現在の敵軍がモンスター編成かどうかを返す（人間編成とは分離）
+     */
+    isEnemyMonsterArmy() {
+      if (this.enemyFaction === 'human') return false;
+      if (this.enemyFaction === 'monster') return true;
+      return this.prepEnemySpec.some((u) => Boolean(u.monsterId));
+    }
+
+    /**
+     * 敵軍がタロットを発動できる状態か判定する
+     * - 人間編成：制限なし（常に発動可能）
+     * - モンスター編成：ユニット 10（オーク呪術師）・17（ネクロマンサー）・18（闇の神官）のいずれかが戦場に生存中のみ発動可能
+     */
+    hasAliveEnemyTarotCaster() {
+      if (!this.isEnemyMonsterArmy()) return true;
+      const casters = D.RULES.MONSTER_TAROT_CASTERS || ['mon_10', 'mon_17', 'mon_18'];
+      return this.getTeamUnits('enemy', true).some((u) => u.monsterId && casters.includes(u.monsterId));
+    }
+
+    /**
+     * 敵軍が指定したタロットIDを使用可能か判定する
+     * - モンスター編成は「THE SUN」を使用不可
+     * - 人間編成は制限なし
+     */
+    canEnemyUseTarotId(tarotId) {
+      if (!this.hasAliveEnemyTarotCaster()) return false;
+      if (this.isEnemyMonsterArmy()) {
+        const forbidden = D.RULES.MONSTER_FORBIDDEN_TAROTS || ['sun'];
+        if (forbidden.includes(tarotId)) return false;
+      }
+      return true;
+    }
+
     canCastTarot(team, tarotId) {
       if (this.phase !== 'battle') return false;
       const tarot = D.TAROTS.find((t) => t.id === tarotId);
       if (!tarot) return false;
+      if (team === 'enemy' && !this.canEnemyUseTarotId(tarotId)) return false;
       return this.mana[team] >= tarot.cost;
     }
 
@@ -1743,14 +1784,24 @@
 
     /**
      * 敵AIタロット発動と1.5秒前予兆演出（Phase 2機能）
+     * モンスター編成は 10/17/18 生存時のみ発動可能＆THE SUN除外、人間編成は制限なし
      */
     _updateEnemyTarotAI(dt) {
       if (this.enemyTarotCooldown > 0) {
         this.enemyTarotCooldown = Math.max(0, this.enemyTarotCooldown - dt);
       }
 
-      // 予兆中のタロットが発動時刻に達したら実行
+      // 予兆中のタロットが発動時刻に達したら実行（モンスター術師が直前に倒された場合は詠唱中断！）
       if (this.enemyTarotPending) {
+        if (!this.canEnemyUseTarotId(this.enemyTarotPending.tarot.id)) {
+          this.enemyTarotPending = null;
+          this.emit({
+            type: 'log',
+            tone: 'system',
+            text: '✨ 敵の術師（10/17/18）を撃破！敵アルカナの発動を阻止した！'
+          });
+          return;
+        }
         if (this.simTime >= this.enemyTarotPending.castAt) {
           const tarot = this.enemyTarotPending.tarot;
           this.enemyTarotPending = null;
@@ -1763,6 +1814,7 @@
       }
 
       if (this.enemyTarotCooldown > 0) return;
+      if (!this.hasAliveEnemyTarotCaster()) return;
 
       const enemies = this.getTeamUnits('enemy', true);
       const allies = this.getTeamUnits('ally', true);
@@ -1771,14 +1823,14 @@
       const avgHpRatio = enemies.reduce((s, u) => s + u.hp / u.maxHp, 0) / enemies.length;
       let chosen = null;
 
-      // 戦況に応じたタロット選択
-      if (avgHpRatio < 0.65 && this.mana.enemy >= 4.2) {
+      // 戦況に応じたタロット選択（モンスター編成では THE SUN を除外）
+      if (avgHpRatio < 0.65 && this.mana.enemy >= 4.2 && this.canEnemyUseTarotId('empress')) {
         chosen = D.TAROTS.find((t) => t.id === 'empress');
-      } else if (this.mana.enemy >= 6.2 && allies.length >= 3) {
+      } else if (this.mana.enemy >= 6.2 && allies.length >= 3 && this.canEnemyUseTarotId('tower')) {
         chosen = D.TAROTS.find((t) => t.id === 'tower');
-      } else if (this.mana.enemy >= 5.3 && Math.random() < 0.04) {
+      } else if (this.mana.enemy >= 5.3 && Math.random() < 0.04 && this.canEnemyUseTarotId('chariot')) {
         chosen = D.TAROTS.find((t) => t.id === 'chariot');
-      } else if (this.mana.enemy >= 4.6 && Math.random() < 0.025) {
+      } else if (this.mana.enemy >= 4.6 && Math.random() < 0.025 && this.canEnemyUseTarotId('sun')) {
         chosen = D.TAROTS.find((t) => t.id === 'sun');
       }
 

@@ -287,10 +287,17 @@
       syncAllUI();
     });
 
-    // 敵軍プリセット選択（フリー対戦モード用）
+    // 敵軍プリセット選択（フリー対戦モード用：モンスター軍団と人間部隊を明確に分離）
+    const monsterPresets = D.ENEMY_PRESETS.filter((p) => p.faction !== 'human');
+    const humanPresets = D.ENEMY_PRESETS.filter((p) => p.faction === 'human');
     el.enemyPresetSelect.innerHTML =
       '<option value="campaign">🗺️ ステージ攻略（自動設定）</option>' +
-      D.ENEMY_PRESETS.map((p) => `<option value="${p.id}">フリー：${p.name}</option>`).join('');
+      `<optgroup label="👹 モンスター軍団（10/17/18生存時のみタロット・SUN除く）">${monsterPresets
+        .map((p) => `<option value="${p.id}">👹 ${p.name}</option>`)
+        .join('')}</optgroup>` +
+      `<optgroup label="🛡️ 人間部隊（タロット制限なし）">${humanPresets
+        .map((p) => `<option value="${p.id}">🛡️ ${p.name}</option>`)
+        .join('')}</optgroup>`;
     el.enemyPresetSelect.value = engine.enemyPresetId;
 
     el.enemyPresetSelect.addEventListener('change', () => {
@@ -470,6 +477,12 @@
         ? `<div class="cost-bonus-chip">🔥 敗北ボーナス +${engine.bonusCost}pt（上限 ${engine.getMaxAllyCost()} / ${D.RULES.MAX_TOTAL_COST}pt）</div>`
         : '';
 
+    const factionTag = engine.isEnemyMonsterArmy()
+      ? engine.hasAliveEnemyTarotCaster()
+        ? '👹 モンスター軍（術師生存中：太陽以外タロット可）'
+        : '👹 モンスター軍（術師不在：敵タロット不可）'
+      : '🛡️ 人間部隊（タロット制限なし）';
+
     if (engine.currentStage) {
       const st = engine.currentStage;
       const bgInfo = D.STAGES.find((b) => b.id === st.stageBg);
@@ -477,12 +490,13 @@
       el.campaignStageInfo.innerHTML = `
         <strong>${st.name}：${st.title}</strong>（${bgInfo ? bgInfo.name : ''} ／ 敵${st.units.length}体）
         ${best ? `<span class="best-time-tag">最短 ${formatTime(best)}</span>` : ''}<br>
+        <div class="panel-hint" style="color:#fde68a; margin:2px 0;">${factionTag}</div>
         <span>${st.desc}</span>
         ${bonusHtml}
       `;
     } else {
       el.campaignStageInfo.innerHTML =
-        `<strong>フリー対戦モード</strong><br><span>任意の敵軍プリセットと自由に対戦中です。上のSTAGEボタンを押すと攻略モードに戻れます。</span>${bonusHtml}`;
+        `<strong>フリー対戦モード</strong><br><div class="panel-hint" style="color:#fde68a; margin:2px 0;">${factionTag}</div><span>任意の敵軍プリセットと自由に対戦中です。上のSTAGEボタンを押すと攻略モードに戻れます。</span>${bonusHtml}`;
     }
   }
 
@@ -536,7 +550,14 @@
       engine.bonusCost > 0
         ? `採用コスト上限 ${maxAllyCost}pt（基本${D.RULES.MAX_COST}pt ＋ 敗北ボーナス+${engine.bonusCost}pt ／ 最大${D.RULES.MAX_TOTAL_COST}pt）`
         : `採用コスト上限 ${D.RULES.MAX_COST}pt（敗北ごとに+1pt、最大${D.RULES.MAX_TOTAL_COST}pt）`;
-    el.enemyManaMini.textContent = `MP ${engine.mana.enemy.toFixed(1)}`;
+    const enemyCanTarot = engine.hasAliveEnemyTarotCaster ? engine.hasAliveEnemyTarotCaster() : true;
+    el.enemyManaMini.textContent = enemyCanTarot ? `MP ${engine.mana.enemy.toFixed(1)}` : 'MP 封印';
+    el.enemyManaMini.style.opacity = enemyCanTarot ? '1' : '0.52';
+    el.enemyManaMini.title = engine.isEnemyMonsterArmy()
+      ? enemyCanTarot
+        ? 'モンスター術師（10/17/18）生存中：THE SUN 以外のタロットを発動可能'
+        : 'モンスター術師（10/17/18）が戦場にいないため敵タロット封印中'
+      : '人間部隊：THE SUN を含む全タロットを制限なく発動可能';
 
     // タイマー＆オーバードライブ
     el.battleTimer.textContent = formatTime(engine.simTime);
@@ -1511,7 +1532,7 @@
       el.codexContent.innerHTML = `
         <div class="formation-guide-banner">
           <strong>👹 敵モンスター図鑑（全20体 ／ TIER 1〜4）</strong><br>
-          <span>人間の6ロールと対になるスキル構成を持つモンスター軍団です。<strong>すべての敵キャラの属性は兵種（ロール）に完全連動</strong>（⚔️剣士=🔥火 ／ 🏹弓兵=🌪️風 ／ 🪄魔導士=⚡雷 ／ 🪓重戦士=❄️氷 ／ 🛡️聖騎士・✝️僧侶=🌑闇）、<strong>TIER の数値がそのままコスト（1〜4pt）</strong>になります。<strong>14・15 は大型キャラ（4マス占有・能力2.5倍）</strong>です。<br>※<strong>攻撃可能列ルール</strong>：敵の重戦士(重騎士)・聖騎士は<strong>最前列のみ</strong>、敵の剣士は<strong>前列・中列のみ</strong>攻撃可能（射程外にいる間は前進するまで待機します）。</span>
+          <span>人間の6ロールと対になるスキル構成を持つモンスター軍団です。<strong>すべての敵キャラの属性は兵種（ロール）に完全連動</strong>（⚔️剣士=🔥火 ／ 🏹弓兵=🌪️風 ／ 🪄魔導士=⚡雷 ／ 🪓重戦士=❄️氷 ／ 🛡️聖騎士・✝️僧侶=🌑闇）、<strong>TIER の数値がそのままコスト（1〜4pt）</strong>になります。<strong>14・15 は大型キャラ（4マス占有・能力2.5倍）</strong>です。<br>※<strong>攻撃可能列ルール</strong>：敵モンスターの重戦士(重騎士)・聖騎士は<strong>最前列のみ</strong>、剣士は<strong>前列・中列のみ</strong>攻撃可能。<br>※<strong>モンスターのタロット制限</strong>：<strong>10（オーク呪術師）・17（ネクロマンサー）・18（闇の神官）</strong>が戦場に生存している間のみ発動可能で、<strong>THE SUN は使用不可</strong>です（人間の敵部隊は制限なし）。</span>
         </div>
         ${tierSections}
       `;
@@ -1535,7 +1556,7 @@
       el.codexContent.innerHTML = `
         <div class="formation-guide-banner">
           <strong>🔮 TAROT ARCANA（タロットアルカナ）</strong><br>
-          <span>戦闘中はマナが自動回復（初期 0.0 ／ 最大 10.0 ／ 基本 +0.50/秒、クロス陣 +0.65/秒、45秒以降は2倍）。戦場内のアイコンが金色に光ったらタップして大技を発動できます！</span>
+          <span>戦闘中はマナが自動回復（初期 0.0 ／ 最大 10.0 ／ 基本 +0.50/秒、クロス陣 +0.65/秒、45秒以降は2倍）。戦場内のアイコンが金色に光ったらタップして大技を発動できます！<br>※敵モンスター軍は <strong>10（オーク呪術師）・17（ネクロマンサー）・18（闇の神官）</strong> が戦場にいる場合のみ <strong>THE SUN 以外の3種</strong> を使用します（人間編成の敵は全4種を制限なく使用）。</span>
         </div>
         <div class="codex-grid">${tarotCardsHtml}</div>
       `;
@@ -1618,7 +1639,7 @@
           : '';
         clearBannerHtml = `
           <div class="clear-banner all-clear">
-            <div class="clear-banner-title">👑 ALL STAGES CLEAR！全3ステージ完全制覇！</div>
+            <div class="clear-banner-title">👑 ALL STAGES CLEAR！全${D.CAMPAIGN_STAGES.length}ステージ完全制覇！</div>
             <div class="clear-banner-sub">おめでとうございます！異なる編成・陣形・フリー対戦でもぜひ遊んでみてください！</div>
             ${resetNote}
           </div>

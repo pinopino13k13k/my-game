@@ -24,6 +24,8 @@
     CHAIN_MAX: 6,
     OVERTIME_START: 45.0, // 45秒経過でオーバードライブ発動
     ENEMY_TAROT_TELEGRAPH: 1.5, // 敵タロット発動前の予兆秒数
+    MONSTER_TAROT_CASTERS: ['mon_10', 'mon_17', 'mon_18'], // モンスター軍でタロット発動可能な術師ユニット
+    MONSTER_FORBIDDEN_TAROTS: ['sun'], // モンスター軍が使用不可のタロット（THE SUN除外）
     SPEED_CYCLE: [0.25, 0.5, 1, 1.5, 2]
   };
 
@@ -934,12 +936,14 @@
     'mon_16', 'mon_17', 'mon_18', 'mon_19', 'mon_20'
   ];
 
-  // 敵軍プリセット（モンスター20体による5部隊・属性はすべて兵種固定・作戦「バランス」固定）
+  // 敵軍プリセット（モンスター軍団5種・人間部隊3種を明確に分離／作戦「バランス」固定）
   const ENEMY_PRESETS = [
+    // --- モンスター軍団（タロットは10/17/18生存時のみ・THE SUN除外） ---
     {
       id: 'enemy_tier1_goblin',
+      faction: 'monster',
       name: 'TIER 1 ゴブリン遊撃群 (6体)',
-      desc: 'ゴブリン＆魔狼ワーグの俊足ラッシュ部隊（剣士:火／弓兵:風）',
+      desc: 'ゴブリン＆魔狼ワーグの俊足ラッシュ部隊（術師不在＝タロットなし）',
       tactic: 'balanced',
       units: [
         { monsterId: 'mon_05', role: 'blader', elem: 'fire', col: 2, row: 1 },
@@ -952,8 +956,9 @@
     },
     {
       id: 'enemy_tier2_orc',
+      faction: 'monster',
       name: 'TIER 2 オーク正規軍 (5体)',
-      desc: '歩兵・重装・狂戦士・弩弓兵・呪術師が揃う王道オーク軍団',
+      desc: '歩兵・重装・狂戦士・弩弓兵・呪術師(10)の王道オーク軍団',
       tactic: 'balanced',
       units: [
         { monsterId: 'mon_07', role: 'knight', elem: 'ice',  col: 2, row: 0 },
@@ -965,6 +970,7 @@
     },
     {
       id: 'enemy_tier3_heavy',
+      faction: 'monster',
       name: 'TIER 3 巨人バトル・トロール軍団 (大型4マス＋3体)',
       desc: '4マス占有・能力2.5倍のバトル・トロールとオーガ・魔獣使い剣士の重量級パーティ',
       tactic: 'balanced',
@@ -977,8 +983,9 @@
     },
     {
       id: 'enemy_tier3_beast',
+      faction: 'monster',
       name: 'TIER 3 装甲突撃獣・重装突貫隊 (大型4マス＋3体)',
-      desc: '4マス占有・能力2.5倍の装甲突撃獣とオーク呪術師・魔獣使いの鉄壁布陣',
+      desc: '4マス占有・能力2.5倍の装甲突撃獣とオーク呪術師(10)・魔獣使いの鉄壁布陣',
       tactic: 'balanced',
       units: [
         { monsterId: 'mon_15', role: 'knight', elem: 'ice',  col: 2, row: 1 },
@@ -989,8 +996,9 @@
     },
     {
       id: 'enemy_tier4_abyss',
+      faction: 'monster',
       name: 'TIER 4 冥王と闇の幹部軍 (5体)',
-      desc: '冥王・魔将(重騎士)・闇の神官に加えダークエルフ弓兵＆ネクロマンサーが集う最強軍団',
+      desc: '冥王・魔将(重騎士)・闇の神官(18)・ダークエルフ弓兵＆ネクロマンサー(17)の最強軍団',
       tactic: 'balanced',
       units: [
         { monsterId: 'mon_20', role: 'paladin', elem: 'dark',      col: 2, row: 1 },
@@ -998,6 +1006,50 @@
         { monsterId: 'mon_18', role: 'priest',  elem: 'dark',      col: 1, row: 2 },
         { monsterId: 'mon_16', role: 'archer',  elem: 'wind',      col: 0, row: 0 },
         { monsterId: 'mon_17', role: 'wizard',  elem: 'lightning', col: 0, row: 2 }
+      ]
+    },
+
+    // --- 人間部隊（モンスターと完全分離／THE SUN含む全タロット制限なし） ---
+    {
+      id: 'enemy_human_standard',
+      faction: 'human',
+      name: '人間・暗黒騎士団 標準部隊 (5体)',
+      desc: '人間6ロールの標準バランス部隊（THE SUN含む全タロット制限なし）',
+      tactic: 'balanced',
+      units: [
+        { role: 'paladin', elem: 'dark',      col: 2, row: 0 },
+        { role: 'knight',  elem: 'ice',       col: 2, row: 2 },
+        { role: 'blader',  elem: 'fire',      col: 1, row: 1 },
+        { role: 'archer',  elem: 'wind',      col: 0, row: 0 },
+        { role: 'wizard',  elem: 'lightning', col: 0, row: 2 }
+      ]
+    },
+    {
+      id: 'enemy_human_elite',
+      faction: 'human',
+      name: '人間・暗黒精鋭騎士団 (4体)',
+      desc: '闇の聖騎士×2・闇僧侶・雷魔導士の高火力精鋭人間部隊（タロット制限なし）',
+      tactic: 'balanced',
+      units: [
+        { role: 'paladin', elem: 'dark',      col: 2, row: 0 },
+        { role: 'paladin', elem: 'dark',      col: 2, row: 2 },
+        { role: 'priest',  elem: 'dark',      col: 1, row: 1 },
+        { role: 'wizard',  elem: 'lightning', col: 0, row: 1 }
+      ]
+    },
+    {
+      id: 'enemy_human_swarm',
+      faction: 'human',
+      name: '人間・疾風の遊撃大隊 (6体)',
+      desc: '火剣士×3＋風弓兵×2＋闇僧侶の烈火拡散ラッシュ人間部隊（タロット制限なし）',
+      tactic: 'balanced',
+      units: [
+        { role: 'blader', elem: 'fire', col: 2, row: 0 },
+        { role: 'blader', elem: 'fire', col: 2, row: 1 },
+        { role: 'blader', elem: 'fire', col: 2, row: 2 },
+        { role: 'priest', elem: 'dark', col: 1, row: 1 },
+        { role: 'archer', elem: 'wind', col: 0, row: 0 },
+        { role: 'archer', elem: 'wind', col: 0, row: 2 }
       ]
     }
   ];
@@ -1011,58 +1063,103 @@
     { id: 'castle',    name: '🏰 城内', desc: 'ステンドグラスと松明が照らす王宮の大広間' }
   ];
 
-  // ステージ攻略モード（全3ステージ：大型4マス戦力＆闇幹部が段階的に登場・属性は兵種固定・作戦「バランス」固定）
+  // ステージ攻略モード（全5ステージ：全5戦場・モンスター軍と人間騎士団が段階的に登場・作戦「バランス」固定）
   const CAMPAIGN_STAGES = [
     {
       id: 'stage_1',
       number: 1,
+      faction: 'monster',
       name: 'STAGE 1',
       title: '緑風の街道・ゴブリン斥候隊',
-      difficulty: '★☆☆ 入門',
+      difficulty: '★☆☆☆☆ 入門',
       stageBg: 'grassland',
       enemyLevel: 1,
-      statScale: { hp: 0.85, atk: 0.85, def: 0.85, spd: 0.92 },
+      statScale: { hp: 0.82, atk: 0.82, def: 0.82, spd: 0.90 },
       tarotCooldown: 10.0,
       tactic: 'balanced',
-      desc: 'ゴブリン＆オークの先遣隊4体と激突！まずは陣形と属性連携コンボの基本を掴もう。',
+      desc: 'ゴブリン＆魔狼の先遣隊4体と激突！術師がいないため敵タロットは発動せず、陣形と連携の基本を掴めます。',
       units: [
         { monsterId: 'mon_07', role: 'knight', elem: 'ice',  col: 2, row: 0 },
         { monsterId: 'mon_01', role: 'blader', elem: 'fire', col: 2, row: 2 },
         { monsterId: 'mon_02', role: 'archer', elem: 'wind', col: 1, row: 1 },
-        { monsterId: 'mon_10', role: 'priest', elem: 'dark', col: 0, row: 1 }
+        { monsterId: 'mon_05', role: 'blader', elem: 'fire', col: 1, row: 2 }
       ]
     },
     {
       id: 'stage_2',
       number: 2,
+      faction: 'monster',
       name: 'STAGE 2',
-      title: '蒼嶺の関所・装甲突撃獣とオーク主力軍',
-      difficulty: '★★☆ 標準',
-      stageBg: 'mountain',
+      title: '白波の入り江・オーク正規軍',
+      difficulty: '★★☆☆☆ 初級',
+      stageBg: 'seaside',
       enemyLevel: 2,
-      statScale: { hp: 0.88, atk: 0.86, def: 0.85, spd: 0.96 },
-      tarotCooldown: 6.5,
+      statScale: { hp: 0.88, atk: 0.88, def: 0.88, spd: 0.95 },
+      tarotCooldown: 8.0,
       tactic: 'balanced',
-      desc: '4マスを占有する超大型「装甲突撃獣（能力2.5倍）」が登場！属性コンボと魔法で鉄壁を砕け。',
+      desc: 'オーク正規軍5体との海辺決戦！中衛の「オーク呪術師(10)」が生存中は敵タロット（太陽除く）が発動します。',
       units: [
-        { monsterId: 'mon_15', role: 'knight', elem: 'ice',  col: 2, row: 1 },
-        { monsterId: 'mon_08', role: 'blader', elem: 'fire', col: 2, row: 0 },
-        { monsterId: 'mon_10', role: 'priest', elem: 'dark', col: 0, row: 0 },
-        { monsterId: 'mon_09', role: 'archer', elem: 'wind', col: 0, row: 2 }
+        { monsterId: 'mon_07', role: 'knight', elem: 'ice',  col: 2, row: 0 },
+        { monsterId: 'mon_06', role: 'blader', elem: 'fire', col: 2, row: 2 },
+        { monsterId: 'mon_08', role: 'blader', elem: 'fire', col: 1, row: 0 },
+        { monsterId: 'mon_10', role: 'priest', elem: 'dark', col: 1, row: 2 },
+        { monsterId: 'mon_09', role: 'archer', elem: 'wind', col: 0, row: 1 }
       ]
     },
     {
       id: 'stage_3',
       number: 3,
+      faction: 'human',
       name: 'STAGE 3',
-      title: '王宮の玉座・冥王と巨人の近衛軍',
-      difficulty: '★★★ 激戦',
-      stageBg: 'castle',
+      title: '夕暮れの城下町・黒翼の傭兵騎士団',
+      difficulty: '★★★☆☆ 中級',
+      stageBg: 'town',
       enemyLevel: 3,
-      statScale: { hp: 0.95, atk: 0.94, def: 0.92, spd: 1.00 },
+      statScale: { hp: 0.95, atk: 0.94, def: 0.94, spd: 0.98 },
+      tarotCooldown: 6.5,
+      tactic: 'balanced',
+      desc: '【人間編成】黒翼の傭兵騎士団5体が立ち塞がる！人間部隊はTHE SUNを含む全タロットを制限なく使用します。',
+      units: [
+        { role: 'paladin', elem: 'dark',      col: 2, row: 0 },
+        { role: 'knight',  elem: 'ice',       col: 2, row: 2 },
+        { role: 'blader',  elem: 'fire',      col: 1, row: 0 },
+        { role: 'priest',  elem: 'dark',      col: 1, row: 2 },
+        { role: 'wizard',  elem: 'lightning', col: 0, row: 1 }
+      ]
+    },
+    {
+      id: 'stage_4',
+      number: 4,
+      faction: 'monster',
+      name: 'STAGE 4',
+      title: '蒼嶺の関所・装甲突撃獣とオーガ軍団',
+      difficulty: '★★★★☆ 上級',
+      stageBg: 'mountain',
+      enemyLevel: 4,
+      statScale: { hp: 0.92, atk: 0.90, def: 0.88, spd: 0.98 },
+      tarotCooldown: 5.8,
+      tactic: 'balanced',
+      desc: '4マス占有・能力2.5倍の「装甲突撃獣(15)」が登場！後衛のオーク呪術師(10)を狙撃してタロットを封じよう。',
+      units: [
+        { monsterId: 'mon_15', role: 'knight', elem: 'ice',  col: 2, row: 1 },
+        { monsterId: 'mon_11', role: 'blader', elem: 'fire', col: 2, row: 0 },
+        { monsterId: 'mon_10', role: 'priest', elem: 'dark', col: 0, row: 0 },
+        { monsterId: 'mon_16', role: 'archer', elem: 'wind', col: 0, row: 2 }
+      ]
+    },
+    {
+      id: 'stage_5',
+      number: 5,
+      faction: 'monster',
+      name: 'STAGE 5',
+      title: '王宮の玉座・冥王と巨人の近衛軍',
+      difficulty: '★★★★★ 最終決戦',
+      stageBg: 'castle',
+      enemyLevel: 5,
+      statScale: { hp: 0.98, atk: 0.96, def: 0.94, spd: 1.02 },
       tarotCooldown: 4.8,
       tactic: 'balanced',
-      desc: '4マス大型「バトル・トロール（能力2.5倍）」と冥王・ダークエルフらが立ちはだかる最終決戦！',
+      desc: '4マス大型「バトル・トロール(14)」と冥王(20)・闇の神官(18)・ネクロマンサー(17)が待つ最終決戦！',
       units: [
         { monsterId: 'mon_14', role: 'paladin', elem: 'dark',      col: 2, row: 0 },
         { monsterId: 'mon_20', role: 'paladin', elem: 'dark',      col: 2, row: 2 },
