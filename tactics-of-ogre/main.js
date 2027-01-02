@@ -528,8 +528,8 @@
       el.startPauseBtn.disabled = false;
     } else {
       el.phasePill.textContent = engine.winner === 'ally' ? '勝利！' : '敗北';
-      el.startPauseBtn.textContent = '⚔️ 開戦';
-      el.startPauseBtn.disabled = true;
+      el.startPauseBtn.textContent = '🛠️ 編成へ';
+      el.startPauseBtn.disabled = false;
     }
 
     // プリセット変更は prep 中のみ
@@ -1015,6 +1015,10 @@
     } else if (engine.phase === 'battle' || engine.phase === 'pause') {
       engine.togglePause();
       sound.setMusicDucked(engine.phase === 'pause');
+    } else if (engine.phase === 'result') {
+      sound.stopMusic();
+      el.resultModal.classList.add('hidden');
+      engine.resetToPrep();
     }
     syncAllUI();
     syncVictoryPreviewBtn();
@@ -1785,16 +1789,25 @@
 
   el.closeResultBtn.addEventListener('click', () => {
     sound.stopMusic();
-    syncVictoryPreviewBtn();
+    sound.playUiClick();
     el.resultModal.classList.add('hidden');
+    // ✕ボタンで閉じた場合も必ず編成フェーズへ戻し、即座に再編成・追加採用できるようにする
+    if (engine.phase === 'result') {
+      const wasDefeat = engine.winner === 'enemy';
+      engine.resetToPrep();
+      if (wasDefeat) switchSideTab('inspector');
+    }
+    syncAllUI();
+    syncVictoryPreviewBtn();
   });
   el.resultPrepBtn.addEventListener('click', () => {
     sound.stopMusic();
-    syncVictoryPreviewBtn();
     sound.playUiClick();
     el.resultModal.classList.add('hidden');
     engine.resetToPrep();
+    switchSideTab('inspector');
     syncAllUI();
+    syncVictoryPreviewBtn();
   });
   el.resultRematchBtn.addEventListener('click', () => {
     sound.stopMusic();
